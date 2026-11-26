@@ -150,6 +150,12 @@ without the robot.
 | `make test-ros` | A local ROS master, the real bridge and a stand-in Scout handling motion, sensor readings and reconnects |
 | `make evals` | Three trials per behavior scenario, synthetic speech clips, and a separate model grading the transcripts |
 
+On November 26, 2026, all **883 offline tests**, **18 live-model tests** and **4 ROS integration
+tests** passed on the Mac. The simulator benchmark passed **486 of 555 behavior trials** and **323 of 343
+synthetic speech checks**. Driving passed 155/165, missions 97/105, conversation 128/168,
+memory 64/69 and vision 42/48. The [evaluation report](evals/RESULTS.md) records the tested
+revision, reply grades, misses and separate reruns after fixes.
+
 The evaluation writes the per-category scores and transcripts under `evals/results/`.
 The Lab reads the full run from `latest.json`. If a run is interrupted, its startup message
 gives the SQLite checkpoint path to pass to `uv run python -m evals --resume`. The optional grading pass uses
@@ -157,6 +163,11 @@ gives the SQLite checkpoint path to pass to `uv run python -m evals --resume`. T
 behavior and speech checks. The speech suite uses generated voices. Microphone performance
 with someone talking in a room, stop distance on the floor and recognition from the Scout’s
 camera still need hardware measurements.
+
+In a separate Chrome check, a recorded voice asked “What do you see in front of you?” through
+the Cockpit microphone. Noir inspected the current simulator frame and replied aloud, “A mug
+is in front of me.” The turn took 4.15 seconds. A simulated patrol covered 13.67 m and recorded
+six observations. The four-paragraph Casebook entry included twelve camera-frame references.
 
 ## Layout
 
