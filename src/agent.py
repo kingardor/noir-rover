@@ -1338,6 +1338,12 @@ class Agent:
               on_step: OnStep = _quiet) -> Line:
         """The line, written knowing everything that happened this turn."""
         memory, results = memory or [], results or []
+        if len(results) == 1 and results[0].startswith("haven't seen ") and not did and not scene:
+            # No other evidence to report. Previous subjects can have times, places and
+            # relations of their own; rendering this result directly keeps them out of it.
+            again = self.deeds[-1:] == results
+            say = "I checked again. I don't have a recorded location." if again else "I have no recorded sighting to go on."
+            return Line(mood or "neutral", say, True, [], [])
         system = persona_core(self.persona) + "\n\n" + SPEAK_RULES
         base = [{"role": "system", "content": system}]
         for user, m, line in SPEAK_SHOTS:
@@ -1354,11 +1360,7 @@ class Agent:
         report = "; ".join(p for p in results if not p.startswith("remembered: "))
         low_battery = "battery is LOW" in context and not report
         subject = report_question(text)
-        rechecked_missing = (len(results) == 1 and report.startswith("haven't seen ")
-                             and self.deeds[-1:] == [report] and not did and not scene)
         report_note = RESULTS_NOTE.format(results=report)
-        if rechecked_missing:
-            report_note += " You checked again. Explain why you cannot place it: you have no recorded sighting."
         if subject == "activity":
             report_note = f"Your current activity: {report}."
         elif subject in ("last_move", "last_action"):
@@ -1392,10 +1394,6 @@ class Agent:
             if _ADDRESSES_AS_NOIR.search(say):
                 say = unaddress(say)            # cheaper and surer than another draft
             ran = checks(say, facts)
-            if rechecked_missing:
-                repeated = _repeats(say, recent[-1:], loose=False)
-                ran.append(("explains the repeat lookup", "Explain that you have no recorded location to go on."
-                            if repeated else None))
             all_checks += [{"name": n, "passed": why is None, "note": why or "", "draft": attempt + 1}
                            for n, why in ran]
             nudge = next((why for _, why in ran if why), None)
@@ -1413,7 +1411,7 @@ class Agent:
             # Both drafts failed. Fall back to something true, in order of what matters most.
             fallback = True
             if report:
-                say = "I checked again. I don't have a recorded location." if rechecked_missing else plain_result(report)
+                say = plain_result(report)
             elif did:
                 said_mood, say = "neutral", f"Done. I {did}."
             elif scene:

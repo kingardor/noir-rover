@@ -450,8 +450,7 @@ class Core:
                     rec["say"] = ""
                     return
                 line = self.agent.speak(
-                    text, context="" if any(r.startswith("haven't seen ") for r in results) else self._context(),
-                    memory=list(self.facts.facts), results=results,
+                    text, context=self._context(), memory=list(self.facts.facts), results=results,
                     did=", then ".join(did), scene=scene, mood=plan.mood, known=self._known_names(),
                     on_step=lambda key, label, status, ms=None, detail="": step(key, "line", label, status, ms,
                                                                                detail))

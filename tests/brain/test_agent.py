@@ -386,7 +386,18 @@ def test_fallback_for_an_empty_recall(agent, scripted):
     scripted.speak = [{"mood": "neutral", "say": "They're on the table."},
                       {"mood": "neutral", "say": "Try the kitchen."}]
     line = agent.speak("Have you seen my keys?", results=["haven't seen keys"])
-    assert line.say == "I haven't seen keys."
+    assert line.say == "I have no recorded sighting to go on."
+
+
+def test_empty_sighting_cannot_inherit_another_subjects_place(agent, scripted):
+    agent.remember("Where are my keys?", "neutral", "In the study at three, beside the book.",
+                   "last saw keys today at 3 pm in the study")
+    scripted.speak = [{"mood": "neutral", "say": "They were beside the book in the study at three."}]
+    line = agent.speak("And my glasses?", results=["haven't seen glasses"], context="The nearest thing is 2.77 m away.")
+    assert line.say == "I have no recorded sighting to go on."
+    assert not any(call["kind"] == "speak" for call in scripted.calls)
+    agent.speak("And the time?", results=["haven't seen glasses", "the time is 4:10 pm"])
+    assert any(call["kind"] == "speak" for call in scripted.calls)
 
 
 def test_fallback_acknowledges_the_move(agent, scripted):

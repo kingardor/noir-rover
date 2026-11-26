@@ -125,7 +125,7 @@ def test_an_empty_recall_becomes_i_havent_seen_it(make_core, scripted, body):
     scripted.speak = [say("They're on the kitchen table."), say("Check the sofa.")]
     rec = turn(make_core(), "Have you seen my keys?")
     assert body.memory.queries == ["keys"]
-    assert rec["say"] == "I haven't seen keys."
+    assert rec["say"] == "I have no recorded sighting to go on."
 
 
 def test_a_recall_that_only_looks_related_is_not_a_sighting(make_core, scripted, body):
@@ -182,7 +182,7 @@ def test_a_recall_says_what_the_thing_was_next_to(make_core, scripted, body):
 def test_an_empty_recall_told_honestly(make_core, scripted):
     scripted.plan = [[act("recall", 0, "keys")]]
     scripted.speak = [say("I haven't seen your keys.", "sorry")]
-    assert turn(make_core(), "Have you seen my keys?")["say"] == "I haven't seen your keys."
+    assert turn(make_core(), "Have you seen my keys?")["say"] == "I have no recorded sighting to go on."
 
 
 def test_a_recall_hit_goes_into_the_line(make_core, scripted, body):

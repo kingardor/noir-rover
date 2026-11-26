@@ -75,7 +75,7 @@
 .scr-lab .sensors .kv dd small { font-family: var(--f-ui); color: var(--text-3); font-size: 12px; }
 .scr-lab .score { flex: 1; min-height: 0; padding: 10px 12px 12px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 8px; }
 .scr-lab .score .tile { display: flex; flex-direction: column; justify-content: center; padding: 0 12px; min-width: 0; }
-.scr-lab .score .tile .label { margin-bottom: 7px; white-space: nowrap; }
+.scr-lab .score .tile .label { margin-bottom: 3px; white-space: normal; }
 .scr-lab .score .tile .v { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; }
 .scr-lab .score .tile .num { font-size: 20px; line-height: 1; color: var(--text-2); }
 .scr-lab .score .tile .num.has { color: var(--text); }

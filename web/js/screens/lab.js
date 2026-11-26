@@ -255,7 +255,8 @@ function renderScore(sc) {
     }
     return h('div.tile', null, h('span.label', null, label),
       h('span.v', { 'aria-label': `${label}: ${v.score} of ${v.of}` }, h('span.num.has', null, String(v.score)),
-        h('small', null, `of ${v.of}${v.when ? ` · ${typeof v.when === 'number' ? when(v.when) : v.when}` : ''}`)));
+        h('small', null, `of ${v.of}`)),
+      v.when ? h('small', null, typeof v.when === 'number' ? when(v.when) : v.when) : null);
   }));
 }
 

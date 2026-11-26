@@ -86,8 +86,9 @@ def test_declined_turn_is_reported(live_core, body):
 
 def test_empty_recall(live_core, body):
     rec = run(live_core, "Have you seen my keys?")
-    assert body.memory.queries and "seen" in rec["say"].lower() and "haven't" in rec["say"].lower().replace("have not",
-                                                                                                          "haven't")
+    assert body.memory.queries == ["keys"]
+    assert rec["results"] == ["haven't seen keys"]
+    assert rec["say"] == "I have no recorded sighting to go on."
 
 
 def test_time(live_core):
