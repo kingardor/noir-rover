@@ -1,6 +1,6 @@
 # Noir Rover
 
-<p align="center"><img src="docs/img/drive.jpg" alt="Drive: the rover's camera fills the window, with speed, heading and range along the top, the conversation with Noir on the right, the drive keys and gears bottom left, and a red Stop button bottom right" width="900"></p>
+<p align="center"><img src="docs/img/noir-rover.jpg" alt="Noir, a palm-sized black Moorebot Scout rover, held in one hand in front of a laptop and game controller" width="420"></p>
 
 **A local AI agent that drives a Moorebot Scout rover, on a Mac, with one small model.**
 [Liquid's lfm3-omni](https://ollama.com/library/lfm3-omni) through Ollama is Noir's ears, eyes,
@@ -16,6 +16,8 @@ rover around two drawn rooms.
 > against the simulator, and the ROS bridge against a local ROS master with a stand-in Scout.
 > It has not yet driven the real one. [docs/ROBOT_DAY.md](docs/ROBOT_DAY.md) is the checklist
 > for the first time it does.
+
+<p align="center"><img src="docs/img/drive.jpg" alt="Drive: the rover's camera fills the window, with speed, heading and range along the top, the conversation with Noir on the right, the drive keys and gears bottom left, and a red Stop button bottom right" width="900"></p>
 
 | Case file | Casebook |
 |---|---|
