@@ -335,6 +335,52 @@ def test_the_planner_is_told_what_is_running(make_core, scripted, body):
     assert wheels["messages"][-1]["content"] == "How are you?"
 
 
+def test_casual_check_in_and_rephrasing_report_actual_activity(make_core, scripted, body):
+    core = make_core()
+    body.robot.state.charging = True
+    scripted.plan = [[act("go_home")], [act("remember", 0, "the user is asking")]]
+    scripted.speak = [say("Go on."), say("Duly noted.")] * 2
+    replies = [turn(core, t) for t in ("whats up?", "I am asking you whats up with you?")]
+    assert all(r["results"] == ["I'm charging on the dock"] and "charg" in r["say"].lower() for r in replies)
+    assert not body.missions.started and not core.facts.facts
+
+
+def test_status_reads_current_mission_and_named_route(make_core, scripted, body):
+    core = make_core()
+    body.missions.running = [{"name": "patrol", "params": {"route": "Evening round"}}]
+    rec = turn(core, "What are you up to right now?")
+    assert rec["results"] == ["I'm currently patrolling along Evening round"]
+    assert "patrol" in rec["say"].lower() or "round" in rec["say"].lower()
+    assert not body.missions.started
+
+
+def test_recent_move_comes_from_the_receipt_and_survives_a_chat_turn(make_core, scripted, body):
+    core = make_core()
+    scripted.plan = [[act("forward", 1)], [], [act("forward", 1)]]
+    body.motion.results = [MoveResult(ok=False, done=0.2, asked=1, unit="m", reason="blocked")]
+    turn(core, "Drive forward a metre.")
+    turn(core, "Hello.")
+    rec = turn(core, "How far did you just go?")
+    assert rec["results"] == ["drove forward 0.2 of 1 m and stopped: something is in the way"]
+    assert len(body.motion.moves()) == 1 and not rec["did"]
+    core.reset()
+    assert "haven't recorded" in turn(core, "How far did you just go?")["results"][0]
+
+
+@pytest.mark.parametrize("pick", [[], [act("patrol", 0, "your rounds")], [act("look_around")]])
+def test_do_your_rounds_uses_the_default_route(make_core, scripted, body, pick):
+    scripted.plan = [pick]
+    rec = turn(make_core(), "Could you please do your rounds?")
+    assert body.missions.started == [("patrol", {})] and not rec["did"]
+
+
+@pytest.mark.parametrize("text", ["Don't do your rounds.", "Did you do your rounds?", 'I said "do your rounds".'])
+def test_mention_of_rounds_cannot_start_a_patrol(make_core, scripted, body, text):
+    scripted.plan = [[act("patrol")]]
+    turn(make_core(), text)
+    assert not body.missions.started
+
+
 # ── Stop: the fast path ─────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("text", ["stop", "Stop!", "Noir, stop!", "STOP STOP", "halt", "whoa", "stop moving",

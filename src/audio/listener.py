@@ -72,6 +72,11 @@ class Listener:
             if not enabled:
                 self._drop()
 
+    def reset_capture(self) -> None:
+        """Discard the previous microphone's partial utterance, pre-roll and VAD state."""
+        with self._lock:
+            self._drop()
+
     def _drop(self) -> None:
         self._vad.reset()
         self._leftover = b""

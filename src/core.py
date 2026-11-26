@@ -29,7 +29,7 @@ from typing import Any, Callable
 import numpy as np
 
 from src import tools
-from src.agent import Agent, Line, Plan
+from src.agent import Agent, Line, Plan, report_question
 from src.audio.asr import Ear
 from src.audio.listener import Listener
 from src.audio.voice import Voice
@@ -120,6 +120,7 @@ class Core:
         self.muted = False
         self._turns: list[dict] = []
         self._turns_lock = threading.Lock()
+        self._history_since = 0.0
         self._jobs: queue.Queue = queue.Queue()
         self._ear_jobs: queue.Queue = queue.Queue()
         self._abort = threading.Event()
@@ -128,6 +129,8 @@ class Core:
         self._speak_lock = threading.Lock()
         self._busy = False
         self._ptt = False
+        self._mic_sink = None
+        self._mic_lock = threading.Lock()
         self._voice_state = {"state": "idle", "heard": ""}
         self._driven = 0.0
         self._last_xy: tuple[float, float] | None = None
@@ -177,6 +180,7 @@ class Core:
     def reset(self) -> None:
         """Forget the conversation so far (not the facts he was told to remember)."""
         self.agent.reset()
+        self._history_since = time.time()
 
     def warm(self) -> bool:
         """Load the model, touch each of its jobs once, and say plainly what is missing."""
@@ -224,17 +228,43 @@ class Core:
     # ── Audio in (from /ws/audio) ───────────────────────────────────────────
 
     def attach_audio(self, sink) -> Callable[[], None]:
-        return self.voice.attach(sink)
+        detach_speaker = self.voice.attach(sink)
 
-    def hear(self, pcm: bytes) -> None:
-        self.listener.feed(pcm)
+        def detach():
+            with self._mic_lock:
+                if self._mic_sink is sink:
+                    self.listener.reset_capture()
+                    self._ptt = False
+                    self._mic_sink = None
+                detach_speaker()
 
-    def push_to_talk(self, down: bool) -> None:
-        self._ptt = down
-        if down:
-            self.listener.ptt_start()
-        else:
-            self.listener.ptt_stop()
+        return detach
+
+    def _claim_microphone(self, sink) -> None:
+        if self._mic_sink is not sink:
+            self.listener.reset_capture()
+            self._ptt = False
+            self._mic_sink = sink
+            self.voice.prefer(sink)
+
+    def hear(self, pcm: bytes, *, sink) -> None:
+        with self._mic_lock:
+            if self._mic_sink is None:
+                self._claim_microphone(sink)
+            if self._mic_sink is sink:
+                self.listener.feed(pcm)
+
+    def push_to_talk(self, down: bool, *, sink) -> None:
+        with self._mic_lock:
+            if down:
+                self._claim_microphone(sink)
+            if self._mic_sink is not sink or self._ptt == down:
+                return
+            self._ptt = down
+            if down:
+                self.listener.ptt_start()
+            else:
+                self.listener.ptt_stop()
 
     def set_muted(self, muted: bool) -> None:
         self.muted = muted
@@ -738,18 +768,54 @@ class Core:
         if _ASKS_DAY.search(text):
             out.append(f"today is {now.strftime('%A')} {now.day} {now.strftime('%B')}")
         s = self._sensors()
+        subject = report_question(text)
+        if subject == "activity":
+            missions = self.missions.state().get("running", [])
+            if missions:
+                activities = []
+                for mission in missions:
+                    params = mission.get("params") or {}
+                    name = mission.get("name", "")
+                    route = params.get("route")
+                    activity = MISSION_WORDS.get(name, (name.replace("_", " "),))[0]
+                    activities.append(activity.format(who=params.get("person") or "you",
+                                                      route=f" along {route}" if route else "").split(":")[0])
+                out.append("I'm currently " + " and ".join(activities))
+            elif s.charging:
+                out.append("I'm charging on the dock")
+            elif s.speed > 0.01:
+                out.append("I'm moving right now")
+            else:
+                out.append("I'm here listening, ready for your next request")
+        elif subject:
+            out.append(self._recent_action(subject == "last_move"))
         if _ASKS_BATTERY.search(text):
             out.append("no battery reading right now" if s.battery_pct is None else
                        f"battery is at {round(s.battery_pct)}%{' and charging' if s.charging else ''}")
         if _ASKS_RANGE.search(text):
             out.append("no range reading right now" if s.range_m is None else
                        f"the nearest thing ahead is {tools.number(s.range_m)} m away")
-        if _ASKS_DRIVEN.search(text):
+        if not subject and _ASKS_DRIVEN.search(text):
             line = f"driven {tools.number(self._driven, 1)} m since I started"
             if s.odom_ok:
                 line += f", and I'm {tools.number(math.hypot(s.x, s.y), 1)} m from where I started"
             out.append(line)
         return out
+
+    def _recent_action(self, movement_only: bool) -> str:
+        """Read the last completed action from its execution record, including refusals."""
+        for rec in reversed(self.turns):
+            if rec["ts"] < self._history_since:
+                break
+            for step in reversed(rec["steps"]):
+                if step["status"] not in ("done", "fail") or not step["detail"]:
+                    continue
+                if step["kind"] == "move" and step.get("result"):
+                    return step["detail"]
+                if not movement_only and step["kind"] in ("move", "look", "tool") and step["key"] != "tool.sensors":
+                    return step["detail"]
+        return ("I haven't recorded a wheel move in this conversation" if movement_only else
+                "I haven't recorded an action in this conversation")
 
     def _context(self) -> str:
         s = self._sensors()

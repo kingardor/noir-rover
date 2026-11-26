@@ -4,8 +4,8 @@ In:  binary frames of 16 kHz mono 16-bit PCM, and JSON `{"type": "ptt", "down": 
 Out: JSON `{"type": "audio", "id", "seq", "sample_rate"}` followed by one binary WAV chunk per
      sentence, and `{"type": "audio_end", "id"}` when the line is done.
 
-One microphone at a time: the newest socket wins, so two tabs never mix their audio into one
-voice detector. The server only has to mount it:
+The first microphone transmitting PCM holds capture until disconnect or a deliberate
+push-to-talk from another browser. Opening a silent tab leaves the microphone alone. The server only has to mount it:
 
     app.add_api_websocket_route("/ws/audio", lambda ws: audio_socket(ws, core))
 """
@@ -65,14 +65,14 @@ async def audio_socket(websocket, core) -> None:
             if msg.get("type") == "websocket.disconnect":
                 break
             if msg.get("bytes"):
-                core.hear(msg["bytes"])
+                core.hear(msg["bytes"], sink=sink)
             elif msg.get("text"):
                 try:
                     data = json.loads(msg["text"])
                 except json.JSONDecodeError:
                     continue
-                if isinstance(data, dict) and data.get("type") == "ptt":
-                    core.push_to_talk(bool(data.get("down")))
+                if isinstance(data, dict) and data.get("type") == "ptt" and isinstance(data.get("down"), bool):
+                    core.push_to_talk(data["down"], sink=sink)
     except Exception as e:  # noqa: BLE001 — the socket went away mid-read
         log.debug("audio socket closed: %s", e)
     finally:

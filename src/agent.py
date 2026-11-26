@@ -375,6 +375,24 @@ _MENTIONS_ACTION = re.compile(
 _QUOTED = re.compile(r'"[^"]*"|“[^”]*”|(?<!\w)\'[^\']*\'(?!\w)')
 _TIMER_CANCEL = re.compile(r"\b(?:stop|cancel|delete|clear|remove|turn off|kill)\s+"
                            r"(?:(?!and\b|then\b)\w+\s+){0,4}(?:timers?|alarms?|countdowns?|reminders?)\b", re.I)
+_DO_ROUNDS = re.compile(r"(?:(?:hey|noir|please|now|(?:can|could|would|will) you)[ ,]+)*"
+                        r"(?:do|make|start) your rounds(?:,? please)?[.!? ]*", re.I)
+_GREETING_PREFIX = re.compile(r"^(?:(?:hey|noir|thanks|sorry|no|i mean|i(?:'m| am) asking you)[ ,.?!]+)*", re.I)
+
+
+def report_question(text: str) -> str:
+    """A direct question about the rover itself, separate from a request to act."""
+    question = _GREETING_PREFIX.sub("", text.strip().lower().replace("’", "'")).rstrip(" ?!.")
+    if re.fullmatch(r"what(?:'s|s| is) up(?: with you)?|what are you (?:up to|doing)(?: (?:now|right now|today))?"
+                    r"|what(?:'s|s| is) (?:happening|going on)(?: with you)?", question):
+        return "activity"
+    if re.fullmatch(r"what (?:did you (?:just do|do (?:last|just now))|was your last action)", question):
+        return "last_action"
+    if re.fullmatch(r"(?:how far|which (?:way|direction)) did you (?:just |last )?"
+                    r"(?:go|drive|move|travel|turn|roll|back up)|did you (?:just )?"
+                    r"(?:turn|move|make it (?:all|the whole way)|finish (?:the|that) move)", question):
+        return "last_move"
+    return ""
 
 
 def _directive_clauses(text: str) -> list[str]:
@@ -706,6 +724,19 @@ def ungrounded_names(say: str, sources: str, known: list[str]) -> set[str]:
 _FAILED = r"can't|couldn't|cannot|could not|unable|not able|didn't|did not|won't|no one|nobody|isn't|not"
 #: (pattern on a result part, the group that must be said, a regex any of whose words will do)
 _REQUIRED: list[tuple[re.Pattern, int | None, str | None]] = [
+    (re.compile(r"^I'm here listening"), None, r"listen|ready|wait|idle|standby|standing by|on hand"),
+    (re.compile(r"^I'm charging on the dock"), None, r"charg|dock"),
+    (re.compile(r"^I'm moving right now"), None, r"mov|driv|roll"),
+    (re.compile(r"^I'm currently following"), None, r"follow|trail|alongside"),
+    (re.compile(r"^I'm currently patrolling"), None, r"patrol|rounds|route"),
+    (re.compile(r"^I'm currently heading home"), None, r"dock|head.{0,12}home|going home"),
+    (re.compile(r"^I'm currently looking around"), None, r"look|scan|survey"),
+    (re.compile(r"^I'm currently keeping watch"), None, r"watch|guard|sentry"),
+    (re.compile(r"^I'm currently doing a detective"), None, r"detective|investigat"),
+    (re.compile(r"^I'm currently playing hide"), None, r"hide|seek|game"),
+    (re.compile(r"^I haven't recorded"), None, r"no |not |haven't|nothing|haven.t|yet"),
+    (re.compile(r"^(?:drove forward|backed up|slid (?:left|right)|turned (?:left|right)) ([\d.]+)"), 1, None),
+    (re.compile(r"^(?:turned|slid) (left|right)"), 1, None),
     (re.compile(r"of [\d.]+ (?:m|degrees) and stopped: something is in the way"), None,
      r"in the way|block|obstacle|something (is )?(ahead|in front|there)|too close|stopped"),
     (re.compile(r"of [\d.]+ (?:m|degrees) and stopped because Stop"), None, r"stop"),
@@ -885,6 +916,10 @@ def checks(say: str, f: Facts) -> list[tuple[str, str | None]]:
     check("said something", empty, "said nothing")
     if empty:
         return out
+    if report_question(f.user) == "activity":
+        check("answers you directly", bool(re.search(r"checking in with|check[- ]in with|"
+              r"(?:that|this)(?:'s| is) what happened|they(?:'re| are) asking", say, re.I)),
+              "just tell the user what you're doing right now")
     check("not an echo", _echoes(f.user, say), "repeated the user")
     check("own words", _parrots(f.user, say, " ".join((f.results, f.did))),
           "repeated their words back; answer what they MEAN, in your own words")
@@ -1060,6 +1095,10 @@ class Agent:
         skills = self.fix_skills(text, self.stop_asked(mission_request, skills, running) + skills
                                  + self.asked_outright(text, skills))
         wheels = self.fix_wheels(directives, self.refer_back(directives, wheels))
+        if _DO_ROUNDS.fullmatch(text.strip()):
+            skills = [{"do": "patrol", "amount": 0.0, "text": ""}]
+        elif report_question(text):
+            wheels, skills, tool_acts = [], [], []
         if any(s["do"] == "stop_mission" for s in skills) and not _TIMER_CANCEL.search(directives):
             tool_acts = [a for a in tool_acts if a["do"] != "cancel_timer"]
         if any(s["do"] in _FINDS_ITS_WAY for s in skills):
@@ -1271,8 +1310,14 @@ class Agent:
         saved = [p.removeprefix("remembered: ") for p in results if p.startswith("remembered: ")]
         report = "; ".join(p for p in results if not p.startswith("remembered: "))
         low_battery = "battery is LOW" in context and not report
+        subject = report_question(text)
+        report_note = RESULTS_NOTE.format(results=report)
+        if subject == "activity":
+            report_note = f"Your current activity: {report}."
+        elif subject in ("last_move", "last_action"):
+            report_note = f"The record of the earlier action: {report}. Answer their question about it in the past tense."
         notes = [n for n in (SCENE_NOTE.format(scene=scene) if scene else "",
-                             RESULTS_NOTE.format(results=report) if report else "",
+                             report_note if report else "",
                              DID_NOTE.format(did=did) if did else "",
                              MEMORY_NOTE.format(facts="; ".join(saved)) if saved else "",
                              "Your battery is low: mention it." if low_battery else "") if n]

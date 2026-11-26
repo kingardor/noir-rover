@@ -16,10 +16,10 @@ class FakeCore:
         self.sinks.append(sink)
         return lambda: self.sinks.remove(sink)
 
-    def hear(self, pcm):
+    def hear(self, pcm, *, sink):
         self.heard.append(pcm)
 
-    def push_to_talk(self, down):
+    def push_to_talk(self, down, *, sink):
         self.ptt.append(down)
 
 

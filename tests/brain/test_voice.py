@@ -147,3 +147,36 @@ def test_omni_wav_parsing(monkeypatch):
     monkeypatch.setattr(voice_mod.httpx, "post", lambda *a, **k: Resp())
     rate, pcm = voice_mod.synthesise("x", "male-american-english")
     assert rate == 24000 and len(pcm) == 2400 and pcm[0] == pytest.approx(1000 / 32768)
+
+
+def test_engaged_speaker_survives_idle_tab_and_falls_back_on_close(synth):
+    _, fake = synth
+    v = Voice(synth=fake)
+    a, send_a = sink()
+    b, send_b = sink()
+    detach_a = v.attach(send_a)
+    v.prefer(send_a)
+    v.attach(send_b)
+    assert v.speak("First.", "a").sentences == 1 and a and not b
+    detach_a()
+    assert v.speak("Second.", "b").sentences == 1 and b
+
+
+def test_switching_speaker_mid_line_never_separates_header_and_wav(synth):
+    _, fake = synth
+    v = Voice(synth=fake)
+    a, b = [], []
+    send_b = lambda message: b.append(message) or True
+
+    def send_a(message):
+        a.append(message)
+        if isinstance(message, dict) and message["type"] == "audio":
+            v.prefer(send_b)
+        return True
+
+    v.attach(send_a)
+    v.attach(send_b)
+    v.prefer(send_a)
+    assert v.speak("First. Next.", "a").sentences == 2
+    assert len(a) == 5 and not b
+    assert v.speak("From B.", "b").sentences == 1 and b

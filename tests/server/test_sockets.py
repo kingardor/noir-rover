@@ -186,3 +186,47 @@ def test_video_starts_with_the_current_frame(client, noir):
     with client.websocket_connect(WS + "/ws/video", headers=ORIGIN) as ws:
         msg = ws.receive_bytes()
     assert msg[8:10] == b"\xff\xd8"
+
+
+def test_audio_sockets_isolate_and_release_capture(client, noir, monkeypatch):
+    from contextlib import ExitStack
+
+    core = noir.core
+    captured = []
+    monkeypatch.setattr(core.listener, "feed", lambda pcm: captured.append(pcm))
+    # The real listener handles the buttons; only the PCM contents are recorded here.
+    path = WS + "/ws/audio"
+    with ExitStack() as outer:
+        a = outer.enter_context(client.websocket_connect(path, headers=ORIGIN))
+        a.send_json({"type": "ptt", "down": True})
+        a.send_bytes(b"a-start")
+        assert wait_for(lambda: captured == [b"a-start"])
+        with client.websocket_connect(path, headers=ORIGIN) as b:
+            b.send_bytes(b"b-passive")
+            b.send_json({"type": "ptt", "down": False})
+            b.send_json({"type": "ptt", "down": True})
+            b.send_bytes(b"b-active")
+            assert wait_for(lambda: b"b-active" in captured)
+            assert core._ptt and core.listener._ptt
+            a.send_bytes(b"a-passive")
+            a.send_json({"type": "ptt", "down": False})
+            # Closing a non-owner halfway through B's push cannot end or submit it.
+            outer.close()
+            b.send_bytes(b"b-still-active")
+            assert wait_for(lambda: b"b-still-active" in captured)
+            assert core._ptt and core.listener._ptt
+        assert wait_for(lambda: not core._ptt)
+        assert not core.listener._ptt
+    assert captured == [b"a-start", b"b-active", b"b-still-active"]
+
+
+def test_departed_mic_discards_partial_sample_and_other_tab_can_claim(client, noir):
+    path = WS + "/ws/audio"
+    with client.websocket_connect(path, headers=ORIGIN) as standby:
+        with client.websocket_connect(path, headers=ORIGIN) as active:
+            active.send_json({"type": "ptt", "down": True})
+            active.send_bytes(b"abc")
+            assert wait_for(lambda: noir.core.listener._leftover == b"abc")
+        assert wait_for(lambda: noir.core.listener._leftover == b"")
+        standby.send_bytes(b"z")
+        assert wait_for(lambda: noir.core.listener._leftover == b"z")

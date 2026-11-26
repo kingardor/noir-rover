@@ -31,6 +31,11 @@ Microphone in, his voice out. Browser sends 16 kHz mono 16-bit PCM as binary, an
 messages `{"type": "ptt", "down": bool}`. Server sends JSON `{"type": "audio", "id", "seq",
 "sample_rate"}` followed by one binary WAV chunk per sentence, and `{"type": "audio_end", "id"}`.
 
+The first browser to send microphone samples owns capture. Pressing push-to-talk in another
+browser transfers capture and discards the old microphone's partial utterance. Disconnecting
+the owner releases capture. Replies play on the active microphone's browser, with the latest
+connected speaker as a fallback for subsequent lines.
+
 ## Events
 
 | `type` | Fields | Sent when |

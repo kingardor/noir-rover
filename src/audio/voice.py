@@ -73,33 +73,46 @@ class Voice:
         self.volume = 0.75
         #: Waited after the audio's own length: the browser's scheduling slack.
         self.tail_s = 0.15
-        self._sink: Sink | None = None
+        self._sinks: list[Sink] = []
+        self._preferred: Sink | None = None
         self._sink_lock = threading.Lock()
         self._lock = threading.Lock()          # one line at a time
 
     # ── Where the sound goes ────────────────────────────────────────────────
 
     def attach(self, sink: Sink) -> Callable[[], None]:
-        """The newest audio socket wins. Returns a function that detaches it."""
+        """Register a speaker, retaining the others for when this browser disconnects."""
         with self._sink_lock:
-            self._sink = sink
+            self._sinks.append(sink)
 
         def detach() -> None:
             with self._sink_lock:
-                if self._sink is sink:
-                    self._sink = None
+                if sink in self._sinks:
+                    self._sinks.remove(sink)
+                if self._preferred is sink:
+                    self._preferred = None
 
         return detach
 
+    def prefer(self, sink: Sink) -> None:
+        with self._sink_lock:
+            if sink in self._sinks:
+                self._sinks.remove(sink)
+                self._sinks.append(sink)
+                self._preferred = sink
+
+    def _speaker(self) -> Sink | None:
+        with self._sink_lock:
+            return self._preferred or (self._sinks[-1] if self._sinks else None)
+
     @property
     def connected(self) -> bool:
-        return self._sink is not None
+        return self._speaker() is not None
 
-    def _send(self, payload) -> bool:
+    def _send(self, sink: Sink, payload) -> bool:
         with self._sink_lock:
-            sink = self._sink
-        if sink is None:
-            return False
+            if sink not in self._sinks:
+                return False
         try:
             return bool(sink(payload))
         except Exception:  # noqa: BLE001 — a closed socket underneath us
@@ -117,7 +130,8 @@ class Voice:
         spoken = Spoken()
         if not parts:
             return spoken
-        if not self.connected:
+        sink = self._speaker()
+        if sink is None:
             spoken.error = "no speaker connected"
             return spoken
         play_start = None
@@ -130,8 +144,8 @@ class Voice:
                     if abort.is_set():
                         break
                     wav = wav_bytes(pcm * self.volume, rate)
-                    if not (self._send({"type": "audio", "id": line_id, "seq": seq, "sample_rate": rate})
-                            and self._send(wav)):
+                    if not (self._send(sink, {"type": "audio", "id": line_id, "seq": seq, "sample_rate": rate})
+                            and self._send(sink, wav)):
                         spoken.error = "the speaker went away"
                         break
                     if spoken.first_audio_s is None:
@@ -142,7 +156,7 @@ class Voice:
             except Exception as e:  # noqa: BLE001 — a voice failure must not lose the line
                 spoken.error = f"{type(e).__name__}: {e}"[:160]
                 log.warning("voice failed: %s", e)
-            self._send({"type": "audio_end", "id": line_id})
+            self._send(sink, {"type": "audio_end", "id": line_id})
             if play_start is not None:
                 # The browser plays the chunks back to back from the first one's arrival.
                 abort.wait(max(0.0, play_start + spoken.audio_s + self.tail_s - time.time()))
