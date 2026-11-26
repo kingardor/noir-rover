@@ -7,7 +7,7 @@ battery array, and make the firmware's precise turn return -1.
 
 It integrates every twist the motor node receives into a pose, so a test can see where the
 robot "went", and records every publish with a timestamp. Conventions of the fake (the real
-robot's are not all known, see proposals/PLAN.md section 4): `linear.y` is forward,
+hardware checks are in docs/ROBOT_DAY.md): `linear.y` is forward,
 `linear.x` is to the right, and a positive `angular.z` turns him left (`turn_left_sign`).
 """
 

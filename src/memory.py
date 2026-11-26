@@ -61,7 +61,7 @@ DAY_FLUSH_S = 15.0                         # day totals are written at most this
 LABEL_TEMPLATE = "a photo of a {}"
 MERGE_SIM = 0.93
 
-# Search floors, measured the same day on two drawn scenes (proposals/kit/*.svg) and four
+# Search floors, measured the same day on the study and hallway drawings and four
 # sample captions; a hit below its floor is not returned. Text-to-image: right picture
 # 0.63-0.69, unrelated words ("elephant", "car") 0.55-0.59. Text-to-caption with the query as
 # "task: search result | query: <q>": right caption 0.59-0.71, wrong ones up to 0.56.

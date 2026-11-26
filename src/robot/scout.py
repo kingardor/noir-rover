@@ -6,8 +6,8 @@ and uses plain HTTP for precise moves and patrol routes.
 
 It is also the ONLY place in the app that knows the Scout's raw twist axes:
 `linear.y` is forward, `linear.x` is to the right, `angular.z` turns. Which way a positive turn
-goes was never settled on the robot (proposals/PLAN.md section 4); positive = left is the
-default and `turn_sign` flips it from a setting.
+goes is checked on the real robot in docs/ROBOT_DAY.md. Positive defaults to left,
+and the `turn_sign` setting can reverse it.
 
 Nothing here raises for an ordinary failure: robot off, bridge down, a slow answer all come
 back as a result that says so.

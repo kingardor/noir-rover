@@ -1,4 +1,4 @@
-"""One test per lesson the bridge is responsible for (proposals/PLAN.md sections 3 and 4).
+"""Regression tests for the bridge behavior learned from the physical Scout.
 
 These run the real, untouched `scoutros.py` and the real `bridge.py` on the fake ROS. A failing
 test's name says which lesson broke.

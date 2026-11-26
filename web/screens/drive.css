@@ -1,5 +1,5 @@
 /* Drive: the camera is the window. Everything floats over it on glass (solid on phones and with
-   reduced transparency, see style.css). Positions follow proposals/b-drive.html. */
+   reduced transparency, see style.css). */
 .scr-drive { position: absolute; inset: 0; overflow: hidden; }
 .scr-drive .glass { position: absolute; }
 .scr-drive .prow .glass, .scr-drive .prow .status { position: static; }

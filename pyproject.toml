@@ -41,7 +41,7 @@ addopts = "-m 'not live and not ros'"
 [tool.ruff]
 line-length = 110
 # scoutros.py is frozen (the only code that has driven the real robot), so it is not linted.
-extend-exclude = ["catkin_ws", "proposals", "ros-noetic/roller_eye", "ros-noetic/scoutros.py"]
+extend-exclude = ["catkin_ws", "ros-noetic/roller_eye", "ros-noetic/scoutros.py"]
 
 [tool.ruff.lint]
 select = ["F", "E9"]

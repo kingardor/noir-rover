@@ -33,7 +33,7 @@ MOVING_LOOK_EVERY_S = 60.0
 STILL_SPEED = 0.05            # m/s; slower counts as still
 STILL_YAW = 8.0               # deg/s
 # Same picture or not, as cosine similarity of image embeddings (embeddinggemma through
-# Ollama). Measured on the drawn scenes in proposals/kit/*.svg rendered at 1280x720 and sent at
+# Ollama). Measured on the study and hallway drawings rendered at 1280x720 and sent at
 # 384 px: the same frame with sensor-like noise, +15% brightness or a 20-80 px shift scored
 # 0.991-0.996; the person in the doorway removed 0.965; the other scene 0.885. Removing only the
 # mug scored 0.989, so a small thing vanishing is not caught by this gate (a deliberate look

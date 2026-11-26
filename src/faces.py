@@ -26,7 +26,7 @@ YUNET = "face_detection_yunet_2023mar.onnx"
 SFACE = "face_recognition_sface_2021dec.onnx"
 
 # SFace's cosine threshold from the OpenCV model zoo. The old 0.35 belonged to InsightFace and
-# does not carry over; re-check it on real faces from the robot's camera (PLAN section 13).
+# does not carry over; re-check it on real faces from the robot's camera (see docs/ROBOT_DAY.md).
 SFACE_THRESHOLD = 0.363
 DETECT_SCORE = 0.8           # YuNet confidence below this is not a face
 DETECT_LONG_SIDE = 640       # frames are scaled down to this before detection
