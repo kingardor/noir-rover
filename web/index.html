@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Noir Rover</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="" data-layout="desk">
+
+<!-- The shell: the same on every screen. Each screen fills its own <section> on first visit. -->
+<header class="top" id="top">
+  <nav class="nav" aria-label="Sections">
+    <span class="mark" aria-label="Noir Rover">N</span>
+    <a href="#/drive" data-route="drive" aria-label="Drive"><svg class="i"><use href="icons.svg#steering-wheel"/></svg><span class="t">Drive</span></a>
+    <a href="#/casefile" data-route="casefile" aria-label="Case file"><svg class="i"><use href="icons.svg#detective"/></svg><span class="t">Case file</span></a>
+    <a href="#/casebook" data-route="casebook" aria-label="Casebook"><svg class="i"><use href="icons.svg#notebook"/></svg><span class="t">Casebook</span></a>
+    <a href="#/missions" data-route="missions" aria-label="Missions"><svg class="i"><use href="icons.svg#path"/></svg><span class="t">Missions</span></a>
+    <a href="#/people" data-route="people" aria-label="People"><svg class="i"><use href="icons.svg#users"/></svg><span class="t">People</span></a>
+    <a href="#/lab" data-route="lab" aria-label="Lab"><svg class="i"><use href="icons.svg#flask"/></svg><span class="t">Lab</span></a>
+    <span class="div" aria-hidden="true"></span>
+    <a href="#/setup" data-route="setup" aria-label="Setup"><svg class="i"><use href="icons.svg#gear"/></svg><span class="t">Setup</span></a>
+  </nav>
+  <span class="sub" id="sub"></span>
+  <span class="sp"></span>
+  <span class="top-extra" id="top-extra"></span>
+  <span class="status" id="st-robot"><svg class="i sm"><use href="icons.svg#cube"/></svg><b>Connecting</b></span>
+  <span class="status" id="st-link"><svg class="i sm"><use href="icons.svg#wifi-high"/></svg><span>Link</span></span>
+  <span class="status" id="st-batt" hidden><svg class="i sm"><use href="icons.svg#battery-high"/></svg><span></span></span>
+</header>
+
+<!-- Phone portrait: a compact top line instead of the nav pill -->
+<header class="p-top" id="p-top">
+  <span class="mark" aria-hidden="true">N</span>
+  <h1 class="h2" id="p-title">Noir</h1>
+  <span class="sp"></span>
+  <span class="mini" id="p-link"><svg class="i"><use href="icons.svg#wifi-high"/></svg><span></span></span>
+  <span class="mini" id="p-batt" hidden><svg class="i"><use href="icons.svg#battery-high"/></svg><span class="num"></span></span>
+</header>
+
+<section id="scr-drive" class="scr-drive" aria-label="Drive" hidden></section>
+<section id="scr-casefile" class="main scr-casefile" aria-label="Case file" hidden></section>
+<section id="scr-casebook" class="main scr-casebook" aria-label="Casebook" hidden></section>
+<section id="scr-missions" class="main scr-missions" aria-label="Missions" hidden></section>
+<section id="scr-people" class="main scr-people" aria-label="People" hidden></section>
+<section id="scr-lab" class="main scr-lab" aria-label="Lab" hidden></section>
+<section id="scr-setup" class="main scr-setup" aria-label="Setup" hidden></section>
+
+<!-- Phone portrait: tabs along the bottom -->
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <a href="#/drive" data-route="drive"><span><svg class="i"><use href="icons.svg#chat-circle-text"/></svg></span>Talk</a>
+  <a href="#/casefile" data-route="casefile"><span><svg class="i"><use href="icons.svg#detective"/></svg></span>Case file</a>
+  <a href="#/casebook" data-route="casebook"><span><svg class="i"><use href="icons.svg#notebook"/></svg></span>Casebook</a>
+  <a href="#/missions" data-route="missions"><span><svg class="i"><use href="icons.svg#path"/></svg></span>Missions</a>
+  <button type="button" id="tab-more" data-route="more" aria-haspopup="menu"><span><svg class="i"><use href="icons.svg#dots-three"/></svg></span>More</button>
+</nav>
+
+<!-- Stopped: shown beside the dock everywhere but Drive, which shows the full state over the picture -->
+<div class="latched" id="latched" role="alert" hidden>
+  <b><svg class="i red"><use href="icons.svg#octagon"/></svg>Stopped</b>
+  <p id="latched-text">Nothing drives until you release it, including Noir.</p>
+  <button class="btn hold" type="button" data-action="release"><svg class="i sm"><use href="icons.svg#lock-simple"/></svg>Hold to release</button>
+</div>
+
+<!-- The dock: live picture and Stop. Stop never moves. -->
+<aside class="dock" id="dock" aria-label="Robot">
+  <a class="pip" id="pip" href="#/drive" aria-label="Open the live camera"><canvas id="pip-canvas" aria-hidden="true"></canvas><span><i class="live-dot"></i><span id="pip-label">Live</span></span></a>
+  <span class="glass pill stop-key"><kbd>Space</kbd> also stops</span>
+  <button class="stop" id="stop" type="button" data-action="stop" aria-label="Stop the robot (Space)"><svg class="i"><use href="icons.svg#octagon"/></svg>Stop</button>
+</aside>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

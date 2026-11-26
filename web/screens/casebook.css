@@ -1,0 +1,76 @@
+/* Casebook: entries left, the entry as a reading column, the night's numbers and timeline right.
+   Ice marks citations, the open entry and the one primary action. */
+.scr-casebook { grid-template-columns: 264px minmax(0, 1fr) 332px; }
+
+/* ── Entries ── */
+.scr-casebook .entries { display: flex; flex-direction: column; }
+.scr-casebook .entries .list { list-style: none; flex: 1; }
+.scr-casebook .entries li .row { width: 100%; text-align: left; border-bottom: 1px solid var(--edge); padding-top: 9px; padding-bottom: 9px; }
+.scr-casebook .entries .row .t small { margin-top: 2px; font-family: var(--f-mono); font-size: 12px; letter-spacing: -.02em; }
+.scr-casebook .entries .row svg.i { color: var(--text-3); width: 16px; height: 16px; }
+.scr-casebook .entries .row[aria-current="true"] svg.i { color: var(--ice); }
+.scr-casebook .entries .foot { flex: none; display: grid; gap: 12px; padding: 16px; border-top: 1px solid var(--edge); }
+.scr-casebook .entries .foot p { font-size: 13px; line-height: 1.45; color: var(--text-3); }
+
+/* ── The entry: a comfortable reading column ── */
+.scr-casebook .entry { display: flex; flex-direction: column; padding: 34px 48px 24px; }
+.scr-casebook .entry-col { flex: 1; min-height: 0; max-width: 64ch; width: 100%; display: flex; flex-direction: column; font-size: 17.5px; }
+.scr-casebook .entry h2 { font: 600 34px/1.1 var(--f-ui); letter-spacing: -.01em; margin: 12px 0 16px; overflow-wrap: anywhere; }
+.scr-casebook .entry .body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; padding-right: 4px; }
+.scr-casebook .entry .body p { font: 400 17.5px/1.65 var(--f-ui); color: var(--text); overflow-wrap: anywhere; }
+.scr-casebook .entry .body p + p { margin-top: 12px; }
+.scr-casebook .cite { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 5px; margin: 0 1px 0 4px; vertical-align: 2px; border-radius: 999px; background: var(--ice-wash); border: 1px solid rgba(125,211,252,.4); color: var(--ice); font: 600 11.5px/1 var(--f-mono); }
+.scr-casebook .cite:hover { background: rgba(125,211,252,.26); }
+.scr-casebook .evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 292px)); gap: 16px; margin: 20px 0 4px; }
+.scr-casebook .evidence.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.scr-casebook .evidence figure { display: grid; gap: 7px; min-width: 0; border-radius: 14px; }
+.scr-casebook .evidence .thumb { border-radius: 12px; }
+.scr-casebook .evidence .thumb svg.i { width: 28px; height: 28px; }
+.scr-casebook .evidence figure.on .thumb { border-color: var(--ice); outline: 2px solid var(--ice); outline-offset: 1px; }
+.scr-casebook .evidence figcaption { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 0; }
+.scr-casebook .evidence figcaption .cite { margin: 0; vertical-align: 0; flex: none; }
+.scr-casebook .evidence figcaption .cap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-casebook .evidence figcaption .num { margin-left: auto; font-size: 12px; color: var(--text-3); }
+.scr-casebook .entry-foot { flex: none; margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--edge); display: flex; align-items: center; gap: 10px; }
+.scr-casebook .entry-foot p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--text-3); }
+.scr-casebook .entry .center { display: flex; justify-content: center; padding: 0 0 24px; }
+
+/* ── Right: the numbers, then the night in order. Ends 124px up: the dock sits below. ── */
+.scr-casebook .side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; min-height: 0; margin-bottom: 124px; }
+.scr-casebook .stats .panel-h h2 { white-space: nowrap; }
+.scr-casebook .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+.scr-casebook .tiles.none { display: block; padding: 0; }
+.scr-casebook .tiles .tile { padding: 10px 12px 11px; min-width: 0; }
+.scr-casebook .tiles .tile .num { display: block; line-height: 1; white-space: nowrap; }
+.scr-casebook .timeline { display: flex; flex-direction: column; }
+.scr-casebook .timeline .range { font-size: 12.5px; }
+.scr-casebook .tl-wrap { flex: 1; }
+.scr-casebook .tl { list-style: none; padding: 8px 14px 8px 16px; }
+.scr-casebook .tl li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 37px; padding-left: 70px; font-size: 14px; }
+.scr-casebook .tl li > .num { position: absolute; left: 0; font-size: 12.5px; color: var(--text-2); }
+.scr-casebook .tl li .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-casebook .tl li::before { content: ''; position: absolute; left: 53px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--text-2); z-index: 1; }
+.scr-casebook .tl li::after { content: ''; position: absolute; left: 56px; top: 0; bottom: 0; width: 1px; background: var(--edge-2); }
+.scr-casebook .tl li:first-child::after { top: 50%; } .scr-casebook .tl li:last-child::after { bottom: 50%; }
+.scr-casebook .tl li:only-child::after { display: none; }
+.scr-casebook .tl li .cite { margin-left: auto; vertical-align: 0; flex: none; }
+
+/* Narrower desktops: the reading column gives up some padding first. */
+@media (max-width: 1240px) {
+  .scr-casebook { grid-template-columns: 240px minmax(0, 1fr) 300px; }
+  .scr-casebook .entry { padding: 24px 28px 20px; }
+}
+
+/* ── Phone, upright: one column that scrolls ── */
+body[data-layout="port"] .scr-casebook .entries .list { max-height: 260px; }
+body[data-layout="port"] .scr-casebook .entry { padding: 20px 16px 16px; min-height: 420px; }
+body[data-layout="port"] .scr-casebook .entry h2 { font-size: 26px; }
+body[data-layout="port"] .scr-casebook .entry .body { overflow: visible; }
+body[data-layout="port"] .scr-casebook .evidence { grid-template-columns: 1fr 1fr; }
+body[data-layout="port"] .scr-casebook .entry-foot { flex-wrap: wrap; }
+body[data-layout="port"] .scr-casebook .entry-foot p { flex-basis: 100%; }
+body[data-layout="port"] .scr-casebook .side { display: grid; grid-template-rows: none; gap: 14px; }
+body[data-layout="port"] .scr-casebook .tl-wrap { overflow: visible; }
+body[data-layout="land"] .scr-casebook .entries .list { max-height: 220px; }
+body[data-layout="land"] .scr-casebook .entry .body { overflow: visible; }
+body[data-layout="port"] .scr-casebook .entry, body[data-layout="land"] .scr-casebook .entry { order: -1; }

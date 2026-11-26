@@ -1,0 +1,237 @@
+/* Drive: the camera is the window. Everything floats over it on glass (solid on phones and with
+   reduced transparency, see style.css). Positions follow proposals/b-drive.html. */
+.scr-drive { position: absolute; inset: 0; overflow: hidden; }
+.scr-drive .glass { position: absolute; }
+.scr-drive .prow .glass, .scr-drive .prow .status { position: static; }
+
+/* The shell's pills turn to glass over the picture */
+body[data-screen="drive"] .top .nav,
+body[data-screen="drive"] .top .status { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+body[data-screen="drive"] .top .status.warn { background: linear-gradient(var(--warn-wash), var(--warn-wash)), var(--glass); }
+body[data-screen="drive"] .top .status.bad { background: linear-gradient(var(--red-wash), var(--red-wash)), var(--glass); }
+body[data-screen="drive"] .top .sub, body[data-screen="drive"] .top-extra { display: none; }
+@media (prefers-reduced-transparency: reduce) {
+  body[data-screen="drive"] .top .nav, body[data-screen="drive"] .top .status { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--solid); }
+}
+
+/* ── Stage ── */
+.scr-drive .stage { position: absolute; inset: 0; background: #050505; }
+.scr-drive canvas.camera { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.scr-drive canvas.camera.stale { filter: grayscale(1) brightness(.5); }
+.scr-drive .overlay { position: absolute; pointer-events: none; }
+.scr-drive .overlay.gone { display: none; }
+.scr-drive .shade { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5,8,12,.78) 0, rgba(5,8,12,.42) 120px, rgba(5,8,12,0) 230px),
+    linear-gradient(0deg, rgba(5,8,12,.82) 0, rgba(5,8,12,.45) 150px, rgba(5,8,12,0) 300px); }
+.scr-drive .wheel-edge { position: absolute; inset: 0; pointer-events: none; border: 2px solid var(--ice-line); box-shadow: inset 0 0 40px rgba(125,211,252,.12); }
+.scr-drive .stop-edge { position: absolute; inset: 0; pointer-events: none; border: 2px solid var(--red); }
+
+/* Boxes on the picture: tags sit beside people and above things */
+.scr-drive .box .tagline { position: absolute; }
+.scr-drive .box.person .tagline.left { right: calc(100% + 8px); top: -2px; }
+.scr-drive .box.person .tagline.right { left: calc(100% + 8px); top: -2px; }
+.scr-drive .box.target .tagline.above { left: -2px; bottom: calc(100% + 8px); }
+.scr-drive .box.target .tagline.below { left: -2px; top: calc(100% + 8px); }
+.scr-drive .tagline.glass { background: var(--glass); }
+
+/* ── Who has the wheel ── */
+.scr-drive .modes { left: 50%; top: 20px; translate: -50% 0; height: 56px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-radius: 999px; z-index: 21; }
+.scr-drive .modes button { height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 13px; border-radius: 999px; color: var(--text-2); font-weight: 500; }
+.scr-drive .modes button:hover { background: rgba(255,255,255,.08); color: var(--text); }
+.scr-drive .modes button[aria-pressed="true"] { background: var(--ice); color: var(--ice-ink); font-weight: 600; opacity: 1; }
+.scr-drive .modes button[aria-disabled="true"] { cursor: default; opacity: 1; }
+.scr-drive .modes button[aria-disabled="true"]:hover { background: none; color: var(--text-2); }
+
+/* ── Telemetry pills ── */
+.scr-drive .prow { position: absolute; display: flex; gap: 8px; z-index: 5; }
+.scr-drive .telemetry { left: 50%; top: 88px; translate: -50% 0; }
+.scr-drive .telemetry.stale { opacity: .5; }
+.scr-drive .feedrow { right: 20px; top: 88px; }
+.scr-drive .status .lab { font-size: 13px; color: var(--text-3); }
+.scr-drive .status.bad { color: var(--red); border-color: var(--red-line); background: linear-gradient(var(--red-wash), var(--red-wash)), var(--glass); }
+.scr-drive .status.bad b, .scr-drive .status.bad .num, .scr-drive .status.bad .num small { color: var(--red); }
+.scr-drive .rangebar { position: relative; width: 56px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); flex: none; }
+.scr-drive .rangebar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--text); }
+.scr-drive .rangebar b { position: absolute; inset: 0 auto 0 0; border-radius: 3px 0 0 3px; background: rgba(255,82,71,.6); z-index: 1; }
+.scr-drive .rword { display: inline-flex; align-items: center; gap: 6px; }
+.scr-drive .live-dot { width: 8px; height: 8px; }
+.scr-drive .sys, .scr-drive .wheel { display: none; }
+
+/* ── State chip, card and strip (b-states.html) ── */
+.scr-drive .state { left: 20px; top: 88px; height: 44px; z-index: 6; }
+.scr-drive .state.warn { color: var(--warn); border-color: var(--warn-line); background: linear-gradient(var(--warn-wash), var(--warn-wash)), var(--glass); }
+.scr-drive .state.ice { color: var(--ice); border-color: rgba(125,211,252,.35); background: linear-gradient(var(--ice-wash), var(--ice-wash)), var(--glass); }
+.scr-drive .state .num { color: inherit; }
+.scr-drive .card { left: 50%; top: 46%; translate: -50% -50%; width: max-content; max-width: 360px; padding: 14px 18px 16px; z-index: 7; display: grid; gap: 6px; }
+.scr-drive .card b { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; line-height: 1.3; }
+.scr-drive .card .small, .scr-drive .strip .small { font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.scr-drive .card .withicon { display: flex; align-items: center; gap: 7px; }
+.scr-drive .card .track { margin-top: 6px; min-width: 240px; }
+.scr-drive .card .btns { display: flex; gap: 6px; margin-top: 6px; }
+.scr-drive .card .btns .btn { padding: 0 14px; }
+.scr-drive .card.ask { max-width: 380px; gap: 9px; padding: 14px 16px 16px; }
+.scr-drive .card.ask p { font-size: 15.5px; line-height: 1.35; }
+.scr-drive .card .port-only { display: none; }
+.scr-drive .strip { left: 344px; right: 344px; bottom: 20px; min-height: 66px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; z-index: 7; }
+.scr-drive .strip svg.i.dim { color: var(--text-3); }
+
+/* ── Conversation card ── */
+.scr-drive .talk { right: 20px; top: 144px; bottom: 188px; width: 340px; display: flex; flex-direction: column; overflow: hidden; z-index: 4; }
+.scr-drive .talk-h { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--edge); flex: none; }
+.scr-drive .avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.1); flex: none; }
+.scr-drive .talk-h h2 { font: 600 17px/1 var(--f-ui); }
+.scr-drive .now { margin: 12px 12px 0; padding: 12px 12px 12px 14px; border-radius: 12px; background: var(--ice-wash); border: 1px solid rgba(125,211,252,.35); flex: none; }
+.scr-drive .now-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scr-drive .now-top b { font-weight: 600; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-drive .now-top .num { font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.scr-drive .now .track { margin: 10px 0 8px; }
+.scr-drive .now-bot { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+.scr-drive .log { flex: 1; min-height: 0; padding: 12px 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.scr-drive .log > :first-child { margin-top: auto; }
+.scr-drive .log-empty { margin: auto 0; text-align: center; color: var(--text-3); font-size: 14px; line-height: 1.45; padding: 0 12px; }
+.scr-drive .you.pending { opacity: .7; }
+.scr-drive .you.failed { opacity: .6; text-decoration: line-through; }
+.scr-drive .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--edge); flex: none; }
+.scr-drive .composer .field { flex: 1; }
+.scr-drive .round.mic[aria-pressed="true"], .scr-drive .round.mic-land[aria-pressed="true"] { background: var(--ice); border-color: var(--ice); color: var(--ice-ink); }
+.scr-drive .round.blocked { color: var(--warn); border-color: var(--warn-line); }
+.scr-drive .round.halt { display: none; background: var(--red); border: 2px solid rgba(255,255,255,.85); color: #fff; }
+.scr-drive .vstate svg.i { width: 15px; height: 15px; }
+
+/* History popover */
+.hist { display: grid; gap: 2px; width: 320px; }
+.hist-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px 12px; font-size: 13.5px; }
+.hist-row .num { font-size: 12px; padding-top: 2px; }
+.hist-t b { display: block; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-t small { display: block; color: var(--text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-none { padding: 8px 12px; color: var(--text-3); font-size: 14px; }
+
+/* ── Manual drive ── */
+.scr-drive .drive { left: 20px; bottom: 20px; width: 304px; padding: 14px 16px 16px; z-index: 4; }
+.scr-drive .drive-h { display: flex; align-items: center; gap: 8px; height: 26px; }
+.scr-drive .drive-h h2 { font: 600 15px/1 var(--f-ui); }
+.scr-drive .chip.plain { color: var(--text-2); background: rgba(255,255,255,.08); border: 1px solid var(--edge); }
+.scr-drive .keys-row { display: flex; align-items: center; gap: 16px; margin: 12px 0 14px; }
+.scr-drive .keys { display: grid; grid-template-columns: repeat(3, 38px); gap: 6px; }
+.scr-drive .keys .kbd { position: relative; min-width: 0; }
+.scr-drive .kbd.on { background: var(--ice-wash); border-color: var(--ice-line); color: var(--ice); }
+.scr-drive .kbd.off { opacity: .55; }
+.scr-drive .kbd.off::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 1.5px; background: var(--text); rotate: -36deg; }
+.scr-drive .legend { display: grid; gap: 6px; font-size: 13.5px; color: var(--text-2); }
+.scr-drive .legend span { display: flex; align-items: center; gap: 8px; }
+.scr-drive .legend .num { font-size: 12px; color: var(--text); }
+.scr-drive .gears { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--edge); }
+.scr-drive .gears button { flex: 1; height: 44px; border-radius: 999px; font-weight: 500; color: var(--text-2); }
+.scr-drive .gears button[aria-pressed="true"] { background: var(--ice); color: var(--ice-ink); font-weight: 600; }
+.scr-drive .gear-note { margin-top: 8px; font-size: 13px; color: var(--text-3); }
+.scr-drive .gear-note.warn { color: var(--warn); }
+.scr-drive .gear-note .num { color: var(--text-2); font-size: 12.5px; }
+
+/* ── His current line ── */
+.scr-drive .subtitle { left: 344px; right: 344px; bottom: 20px; min-height: 66px; padding: 10px 22px; display: flex; flex-direction: column; justify-content: center; gap: 4px; z-index: 4; }
+.scr-drive .subtitle .who { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: var(--ice); }
+.scr-drive .subtitle.heard .who { color: var(--text-3); }
+.scr-drive .sub-note { display: none; position: absolute; right: 18px; top: 50%; translate: 0 -50%; width: 90px; font-size: 12.5px; line-height: 1.3; color: var(--text-3); }
+.scr-drive .subtitle.heard .sub-note { display: block; }
+.scr-drive .subtitle.heard { padding-right: 120px; }
+.scr-drive .subtitle .line { font-size: 18.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scr-drive .caret { display: inline-block; width: 2px; height: 19px; margin-left: 2px; vertical-align: -3px; background: var(--text); animation: pulse 1s steps(2) infinite; }
+/* When a state strip shows, it takes the subtitle's place */
+.scr-drive .strip:not([hidden]) ~ .subtitle { display: none; }
+
+/* ── Thumb sticks: phone held sideways only ── */
+.scr-drive .sticks { display: none; }
+
+/* Narrower desktops: the wheel pill moves to the second row, telemetry to the third. */
+@media (max-width: 1359px) {
+  body[data-layout="desk"] .scr-drive .modes { left: 20px; top: 88px; translate: none; }
+  body[data-layout="desk"] .scr-drive .telemetry { left: 20px; top: 156px; translate: none; }
+  body[data-layout="desk"] .scr-drive .state { top: 212px; }
+}
+@media (max-width: 1099px) {
+  body[data-layout="desk"] .scr-drive .t-heading { display: none; }
+  body[data-layout="desk"] .scr-drive .talk { width: 300px; }
+  body[data-layout="desk"] .scr-drive .subtitle, body[data-layout="desk"] .scr-drive .strip { left: 340px; right: 300px; }
+}
+@media (max-height: 760px) {
+  body[data-layout="desk"] .scr-drive .talk { bottom: 20px; right: 340px; width: 300px; top: auto; height: calc(100% - 300px); }
+}
+
+/* ══════════ Phone held sideways: Drive with two thumb sticks ══════════ */
+body[data-layout="land"][data-screen="drive"] .top { display: none; }
+body[data-layout="land"] .scr-drive .shade { background:
+    linear-gradient(180deg, rgba(5,8,12,.78) 0, rgba(5,8,12,.42) 56px, rgba(5,8,12,0) 110px),
+    linear-gradient(0deg, rgba(5,8,12,.82) 0, rgba(5,8,12,.45) 70px, rgba(5,8,12,0) 150px); }
+body[data-layout="land"] .scr-drive .modes, body[data-layout="land"] .scr-drive .talk,
+body[data-layout="land"] .scr-drive .drive, body[data-layout="land"] .scr-drive .feedrow,
+body[data-layout="land"] .scr-drive .t-speed, body[data-layout="land"] .scr-drive .t-heading,
+body[data-layout="land"] .scr-drive .rangePill .lab { display: none; }
+body[data-layout="land"] .scr-drive .status { height: 40px; padding: 0 14px 0 12px; font-size: 13.5px; }
+body[data-layout="land"] .scr-drive .status .num { font-size: 13.5px; }
+body[data-layout="land"] .scr-drive .wheel { display: inline-flex; left: 52px; top: 12px; }
+body[data-layout="land"] .scr-drive .wheel.acting { color: var(--ice); }
+body[data-layout="land"] .scr-drive .wheel.acting b { color: var(--ice); font-weight: 600; }
+body[data-layout="land"] .scr-drive .telemetry { top: 12px; left: 50%; translate: -50% 0; }
+body[data-layout="land"] .scr-drive .telemetry .range .lab { display: none; }
+body[data-layout="land"] .scr-drive .rangebar { width: 44px; }
+body[data-layout="land"] .scr-drive .sys { display: flex; right: 52px; top: 12px; left: auto; }
+body[data-layout="land"][data-screen="drive"] .dock { top: 66px; right: 52px; bottom: auto; }
+body[data-layout="land"][data-screen="drive"] .latched { display: none; }
+body[data-layout="land"] .scr-drive .state { left: 52px; top: 62px; height: 36px; font-size: 13.5px; }
+body[data-layout="land"] .scr-drive .card { top: 50%; max-width: 330px; }
+body[data-layout="land"] .scr-drive .card.ask .btn { height: 40px; }
+body[data-layout="land"] .scr-drive .subtitle, body[data-layout="land"] .scr-drive .strip { left: 200px; right: 200px; bottom: 14px; min-height: 0; padding: 9px 16px 10px; }
+body[data-layout="land"] .scr-drive .subtitle .line { font-size: 16px; -webkit-line-clamp: 2; }
+body[data-layout="land"] .scr-drive .sticks { display: block; }
+body[data-layout="land"] .scr-drive .stick { position: absolute; bottom: 34px; width: 132px; height: 132px; border-radius: 50%; touch-action: none; z-index: 8; cursor: grab; }
+body[data-layout="land"] .scr-drive .stick::before, body[data-layout="land"] .scr-drive .stick::after { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: rgba(255,255,255,.14); }
+body[data-layout="land"] .scr-drive .stick::before { width: 1px; height: 100px; }
+body[data-layout="land"] .scr-drive .stick::after { width: 100px; height: 1px; }
+body[data-layout="land"] .scr-drive .stick[data-stick="turn"]::before { display: none; }
+body[data-layout="land"] .scr-drive .knob { position: absolute; z-index: 1; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 50%; background: var(--text); translate: -50% -50%; pointer-events: none; }
+body[data-layout="land"] .scr-drive .stick[data-stick="move"] { left: 52px; }
+body[data-layout="land"] .scr-drive .stick[data-stick="turn"] { right: 52px; }
+body[data-layout="land"] .scr-drive .stick-lbl { position: absolute; bottom: 12px; width: 132px; text-align: center; color: var(--text-2); z-index: 8; }
+body[data-layout="land"] .scr-drive .stick-lbl[data-stick="move"] { left: 52px; }
+body[data-layout="land"] .scr-drive .stick-lbl[data-stick="turn"] { right: 52px; }
+body[data-layout="land"] .scr-drive .mic-land, body[data-layout="land"] .scr-drive .ovl { position: absolute; width: 48px; height: 48px; bottom: 182px; z-index: 8; background: var(--solid); }
+body[data-layout="land"] .scr-drive .mic-land { left: 94px; }
+body[data-layout="land"] .scr-drive .ovl { right: 94px; }
+body[data-layout="land"] .scr-drive .ovl[aria-pressed="true"] { background: var(--ice); border-color: var(--ice); color: var(--ice-ink); }
+@media (max-height: 340px) {
+  body[data-layout="land"] .scr-drive .mic-land, body[data-layout="land"] .scr-drive .ovl { bottom: auto; top: 66px; }
+  body[data-layout="land"] .scr-drive .mic-land { left: 52px; } body[data-layout="land"] .scr-drive .ovl { right: 140px; }
+}
+
+/* ══════════ Phone held upright: the Talk view ══════════ */
+/* Camera on top (220 px), then what he's doing, the conversation, the composer with Stop, tabs. */
+body[data-layout="port"] .scr-drive .stage { bottom: auto; top: 56px; height: 220px; border-radius: 0 0 14px 14px; overflow: hidden; }
+body[data-layout="port"] .scr-drive .shade { background:
+    linear-gradient(180deg, rgba(5,8,12,.6) 0, rgba(5,8,12,0) 70px),
+    linear-gradient(0deg, rgba(5,8,12,.65) 0, rgba(5,8,12,0) 80px); }
+body[data-layout="port"] .scr-drive .wheel-edge, body[data-layout="port"] .scr-drive .stop-edge { border-radius: 0 0 14px 14px; }
+body[data-layout="port"] .scr-drive .modes, body[data-layout="port"] .scr-drive .drive,
+body[data-layout="port"] .scr-drive .subtitle, body[data-layout="port"] .scr-drive .t-speed,
+body[data-layout="port"] .scr-drive .t-heading, body[data-layout="port"] .scr-drive .strip { display: none; }
+body[data-layout="port"][data-screen="drive"] .dock, body[data-layout="port"][data-screen="drive"] .latched { display: none; }
+body[data-layout="port"] .scr-drive .status { height: 32px; padding: 0 12px 0 10px; font-size: 13px; }
+body[data-layout="port"] .scr-drive .status .num { font-size: 12.5px; }
+body[data-layout="port"] .scr-drive .feedrow { left: 10px; right: auto; top: 66px; }
+body[data-layout="port"] .scr-drive .feedrow .lab, body[data-layout="port"] .scr-drive .feedrow .lab + .num, body[data-layout="port"] .scr-drive .feedrow .dim { display: none; }
+body[data-layout="port"] .scr-drive .telemetry { left: 10px; top: 234px; translate: none; }
+body[data-layout="port"] .scr-drive .telemetry .range .lab { display: none; }
+body[data-layout="port"] .scr-drive .rangebar { width: 40px; }
+body[data-layout="port"] .scr-drive .state { left: auto; right: 10px; top: 66px; height: 32px; font-size: 13px; }
+body[data-layout="port"] .scr-drive .card { top: 290px; left: 12px; right: 12px; translate: none; width: auto; max-width: none; z-index: 9; background: var(--solid); }
+body[data-layout="port"] .scr-drive .card .port-only { display: block; margin-top: 6px; }
+body[data-layout="port"] .scr-drive .card.ask .btns { flex-wrap: wrap; }
+body[data-layout="port"] .scr-drive .talk { left: 0; right: 0; top: 276px; bottom: 64px; width: auto; border: 0; border-radius: 0; background: none; }
+body[data-layout="port"] .scr-drive .talk-h { height: 48px; padding: 0 6px 0 14px; border-bottom: 0; }
+body[data-layout="port"] .scr-drive .talk-h .avatar, body[data-layout="port"] .scr-drive .talk-h h2 { display: none; }
+body[data-layout="port"] .scr-drive .now { margin-top: 0; }
+body[data-layout="port"] .scr-drive .composer { align-items: center; padding: 10px 12px 12px; }
+body[data-layout="port"] .scr-drive .composer .field { height: 52px; }
+body[data-layout="port"] .scr-drive .composer .round { width: 52px; height: 52px; }
+body[data-layout="port"] .scr-drive .composer .round svg.i { width: 22px; height: 22px; }
+body[data-layout="port"] .scr-drive .round.halt { display: grid; }

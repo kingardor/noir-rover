@@ -5,17 +5,16 @@ Native macOS controller driver — Xbox and PS5 DualSense over Bluetooth.
 Uses Apple GameController.framework so no USB cable or evdev is needed.
 Auto-detects whichever controller is paired; prefers DualSense if both present.
 
-Sends velocity commands to the bridge API (source=xbox) and stamps
-xbox:last_input_ts in Redis so the safety arbiter knows a human is driving.
+Sends velocity commands to the app (source=xbox), which hands them to its arbiter in the
+old raw /robot/move shape.
 
 PS5: lightbar reflects driving state, adaptive triggers give resistance.
 Xbox: haptic pulse on boost/precision press.
 
 Usage:
-    make controller
+    make pad
 """
 import sys
-sys.stdout.reconfigure(line_buffering=True)
 
 import math
 import time
@@ -23,18 +22,9 @@ import os
 import queue
 import threading
 
-import requests
-import redis as redis_lib
-from Foundation import NSRunLoop, NSDate, NSDefaultRunLoopMode
-from GameController import (
-    GCController, GCColor, GCHapticsLocalityHandles, GCDualSenseAdaptiveTrigger,
-)
-import CoreHaptics as CH
-
 # ── Config ────────────────────────────────────────────────────────────────────
 
 BRIDGE_URL  = os.getenv("BRIDGE_URL",    "http://localhost:8012")
-REDIS_URL   = os.getenv("REDIS_URL",    "redis://localhost:6380")
 DEBUG       = os.getenv("DRIVER_DEBUG", "0") == "1"
 
 POLL_HZ     = 60
@@ -70,9 +60,11 @@ def _clamp(v, lo=-1.0, hi=1.0):
     return lo if v < lo else hi if v > hi else v
 
 def _gc_color(r, g, b):
+    from GameController import GCColor
     return GCColor.alloc().initWithRed_green_blue_(r, g, b)
 
 def _make_engine(ctrl):
+    from GameController import GCHapticsLocalityHandles
     h = ctrl.haptics()
     if h is None:
         return None
@@ -83,6 +75,7 @@ def _make_engine(ctrl):
     return e if ok else None
 
 def _make_transient(t, intensity, sharpness):
+    import CoreHaptics as CH
     pi = CH.CHHapticEventParameter.alloc().initWithParameterID_value_(
         CH.CHHapticEventParameterIDHapticIntensity, float(intensity))
     sh = CH.CHHapticEventParameter.alloc().initWithParameterID_value_(
@@ -106,6 +99,7 @@ _HAPTIC_BOOST = [
 def _buzz(engine, style: str):
     if engine is None:
         return
+    import CoreHaptics as CH
     specs = _HAPTIC_PRECISION if style == "precision" else _HAPTIC_BOOST
     try:
         events = [_make_transient(*s) for s in specs]
@@ -144,6 +138,7 @@ class Session:
         print(f"[ctrl] {kind} connected — haptics: {haptics}", flush=True)
 
     def _configure_triggers(self):
+        from GameController import GCDualSenseAdaptiveTrigger
         try:
             lt = self.gp.leftTrigger()
             rt = self.gp.rightTrigger()
@@ -209,24 +204,31 @@ class Session:
 # ── Background sender ─────────────────────────────────────────────────────────
 # ROS publish inside bridge-api can take 200-400 ms; running HTTP in a background
 # thread keeps the controller polling loop at full 60 Hz regardless.
-# Queue depth 1: old commands are dropped in favour of the latest.
+# Coalesce queued motion while preserving every Stop as a boundary.
 
 _send_q: queue.SimpleQueue = queue.SimpleQueue()
 _last_err: str = ""
 _last_err_ts: float = 0.0
 
 
-def _sender_loop(rc):
+def _sender_loop(http):
     global _last_err, _last_err_ts
-    http = requests.Session()
     while True:
-        item = _send_q.get()          # block until there's something to send
-        while not _send_q.empty():    # drain to the latest command only
-            item = _send_q.get_nowait()
+        item = _send_q.get()
+        while item is not None and item[0] == "robot/move":
+            try:
+                item = _send_q.get_nowait()
+            except queue.Empty:
+                break
         if item is None:
             break
 
-        endpoint, payload = item
+        endpoint, payload, queued_at = item
+        if endpoint == "robot/move":
+            remaining = DURATION_MS - int((time.monotonic() - queued_at) * 1000)
+            if remaining <= 0:
+                continue
+            payload["duration_ms"] = remaining
         try:
             if DEBUG:
                 print(f"[send] {payload}", flush=True)
@@ -241,11 +243,6 @@ def _sender_loop(rc):
                     _last_err, _last_err_ts = msg, now
             else:
                 _last_err = ""
-                if endpoint == "robot/move" and rc:
-                    try:
-                        rc.set("xbox:last_input_ts", str(time.time()), ex=5)
-                    except Exception:
-                        pass
         except Exception as e:
             now = time.time()
             msg = str(e)[:100]
@@ -258,40 +255,40 @@ def _send_move(x, y, rotate):
     _send_q.put(("robot/move", {
         "x": round(x, 4), "y": round(y, 4), "rotate": round(rotate, 4),
         "source": "xbox", "duration_ms": DURATION_MS,
-    }))
+    }, time.monotonic()))
 
 
 def _send_stop():
-    _send_q.put(("robot/stop", {}))
+    _send_q.put(("robot/stop", {}, None))
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
+    import requests
+    from Foundation import NSRunLoop, NSDate, NSDefaultRunLoopMode
+    from GameController import GCController
+
+    sys.stdout.reconfigure(line_buffering=True)
     GCController.setShouldMonitorBackgroundEvents_(True)
     GCController.startWirelessControllerDiscoveryWithCompletionHandler_(None)
-    print(f"Searching for controller…  (press PS/Xbox button to wake)")
+    print("Searching for controller…  (press PS/Xbox button to wake)")
     print(f"Bridge : {BRIDGE_URL}")
-    print(f"Redis  : {REDIS_URL}")
     print("Ctrl+C to quit.\n")
 
     try:
-        st = requests.get(f"{BRIDGE_URL}/status", timeout=2).json()
-        print(f"[bridge] ros_connected={st.get('ros_connected')}  "
-              f"camera={st.get('camera_ok')}  mode={st.get('mode','?')}", flush=True)
+        response = requests.get(f"{BRIDGE_URL}/api/state", timeout=2)
+        response.raise_for_status()
+        st = response.json()
+        print(f"[app] connected={st['link']['connected']}  "
+              f"camera={st['link']['camera']}  robot={st['robot']}", flush=True)
     except Exception as e:
         print(f"[bridge] unreachable — {e}", flush=True)
 
     runloop = NSRunLoop.currentRunLoop()
     tick_s  = 1.0 / POLL_HZ
 
-    try:
-        rc = redis_lib.from_url(REDIS_URL, decode_responses=True)
-        rc.ping()
-    except Exception:
-        rc = None
-        print("[warn] Redis unavailable — arbiter stamp disabled")
-
-    sender = threading.Thread(target=_sender_loop, args=(rc,), daemon=True, name="sender")
+    http = requests.Session()
+    sender = threading.Thread(target=_sender_loop, args=(http,), name="sender")
     sender.start()
 
     session      = None
@@ -414,6 +411,8 @@ def main():
         GCController.stopWirelessControllerDiscovery()
         _send_stop()
         _send_q.put(None)   # signal sender thread to exit
+        sender.join()
+        http.close()
         print("\nGoodbye.")
 
 

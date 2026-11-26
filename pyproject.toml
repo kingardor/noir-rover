@@ -1,0 +1,47 @@
+[project]
+name = "noir-rover"
+version = "2.0.0"
+description = "A local AI agent that drives a Moorebot Scout rover: one small model hears, sees, thinks and speaks."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "ollama",
+    "numpy",
+    "pillow",
+    "onnxruntime",
+    "opencv-python-headless",
+    "httpx",
+    "websockets",
+]
+
+[project.optional-dependencies]
+# The DualSense / Xbox driver (macOS only): uv sync --extra pad
+pad = [
+    "pyobjc-framework-GameController; sys_platform == 'darwin'",
+    "pyobjc-framework-CoreHaptics; sys_platform == 'darwin'",
+    "requests",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "live: needs a running Ollama with the models pulled (pytest -m live)",
+    "ros: needs the RoboStack ros_env and a local ROS master (pytest -m ros)",
+]
+addopts = "-m 'not live and not ros'"
+
+[tool.ruff]
+line-length = 110
+# scoutros.py is frozen (the only code that has driven the real robot), so it is not linted.
+extend-exclude = ["catkin_ws", "proposals", "ros-noetic/roller_eye", "ros-noetic/scoutros.py"]
+
+[tool.ruff.lint]
+select = ["F", "E9"]

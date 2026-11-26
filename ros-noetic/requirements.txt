@@ -1,5 +1,6 @@
-fastapi==0.115
+# What bridge.py needs inside ros_env (rospy comes from RoboStack itself).
+fastapi>=0.115
 uvicorn[standard]>=0.30
-redis>=5.0
 pydantic>=2.0
-requests>=2.31
+# Build only: catkin's C++ message generator breaks on empy 4 ("no attribute 'RAW_OPT'").
+empy==3.3.4

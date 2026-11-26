@@ -1,4 +1,12 @@
 # Project-specific
+# Local state: memory, saved frames, settings, downloaded models
+data/
+models/
+settings.json
+evals/results/
+evals/.cache/
+proposals/
+uv.lock.bak
 .claude/
 .worktrees/
 logs/
@@ -6,9 +14,6 @@ out/
 dataflows/
 tools/
 reports/
-ai/*.pt
-mobileclip_blt.ts
-data/kg/
 recordings/
 
 # Catkin workspace — generated from ros-noetic/roller_eye; run: make build-bridge

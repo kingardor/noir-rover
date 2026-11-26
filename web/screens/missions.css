@@ -1,0 +1,83 @@
+/* Missions: six cards left, the last run and the routes right. Scoped under .scr-missions. */
+.scr-missions { grid-template-columns: minmax(0, 1fr) 420px; }
+
+/* ── Mission cards: same size, the button always on the bottom edge ── */
+.scr-missions .missions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 14px; min-height: 0; min-width: 0; overflow-y: auto; }
+.scr-missions .missions > .empty { grid-column: 1 / -1; }
+.scr-missions .mission { display: flex; flex-direction: column; gap: 10px; padding: 16px; cursor: default; }
+.scr-missions .mission.focus { box-shadow: inset 3px 0 0 var(--ice); }
+.scr-missions .m-top { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 2px; }
+.scr-missions .m-ico { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid var(--edge); color: var(--text); }
+.scr-missions .m-ico svg.i { width: 24px; height: 24px; }
+.scr-missions .mission.sel .m-ico { background: var(--ice-wash); border-color: rgba(125,211,252,.35); color: var(--ice); }
+.scr-missions .m-top .sp { min-width: 4px; }
+.scr-missions .desc { color: var(--text-2); font-size: 14.5px; line-height: 1.4; }
+.scr-missions .params { display: grid; gap: 8px; }
+.scr-missions .param { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 10px; }
+.scr-missions .param .label { font-size: 12.5px; line-height: 1.2; }
+.scr-missions .pick { height: 36px; width: 100%; padding: 0 10px 0 12px; gap: 8px; justify-content: flex-start; text-align: left; cursor: pointer; }
+.scr-missions .pick:disabled { opacity: .75; cursor: default; }
+.scr-missions .pick .v { flex: 1; min-width: 0; color: var(--text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-missions .pick svg.i { width: 16px; height: 16px; }
+.scr-missions .param .seg { justify-self: start; }
+.scr-missions .param .seg button { height: 30px; padding: 0 14px; }
+.scr-missions .param .seg .num { font-size: 13px; letter-spacing: 0; }
+.scr-missions .status-line { display: flex; align-items: flex-start; gap: 7px; font-size: 14px; line-height: 1.35; color: var(--text-2); min-width: 0; }
+.scr-missions .status-line svg.i { margin-top: 2px; color: var(--ice); }
+.scr-missions .status-line span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.scr-missions .mission .go { margin-top: auto; width: 100%; flex: none; }
+
+/* ── The last run and the routes. Ends 124px up: the dock sits below. ── */
+.scr-missions .route { display: flex; flex-direction: column; margin-bottom: 124px; }
+.scr-missions .route .panel-h { height: 48px; }
+.scr-missions .route .panel-h > svg.i { color: var(--text-3); }
+.scr-missions .route .panel-h h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.scr-missions .route-b { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 0; overflow-y: auto; }
+.scr-missions .route-b > section { flex: none; }
+.scr-missions .sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.scr-missions .map svg { display: block; width: 100%; height: auto; aspect-ratio: 388 / 206; border-radius: var(--r-sm); background: var(--sunk); border: 1px solid var(--edge); }
+.scr-missions .cap { margin-top: 6px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.scr-missions .cap svg.i { color: var(--text-3); }
+.scr-missions .cap .num { font-size: 12.5px; }
+.scr-missions .route .empty { padding: 18px 12px; border-radius: var(--r-sm); background: var(--sunk); border: 1px solid var(--edge); }
+
+.scr-missions .notes { list-style: none; max-height: 130px; }
+.scr-missions .notes li { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 14px; min-width: 0; }
+.scr-missions .notes .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-missions .notes .t b { font-weight: 500; }
+.scr-missions .notes .num { font-size: 12.5px; color: var(--text-3); }
+.scr-missions .wp { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1px solid var(--edge-2); background: rgba(255,255,255,.06); font: 500 11.5px/1 var(--f-mono); color: var(--text); }
+
+.scr-missions .routes { list-style: none; border: 1px solid var(--edge); border-radius: var(--r-sm); overflow: hidden; max-height: 140px; overflow-y: auto; }
+.scr-missions .routes li:last-child .row { border-bottom: 0; }
+.scr-missions .routes .row { width: 100%; text-align: left; padding: 7px 12px; gap: 10px; min-height: 40px; }
+.scr-missions .routes .row svg.i { color: var(--text-3); }
+.scr-missions .routes .row[aria-pressed="true"] svg.i { color: var(--ice); }
+.scr-missions .routes .t b { font-size: 14.5px; }
+.scr-missions .routes .row > .dim { font-size: 13px; white-space: nowrap; }
+.scr-missions .none { font-size: 13.5px; color: var(--text-3); }
+.scr-missions .record { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.scr-missions .record small { font-size: 12.5px; line-height: 1.3; color: var(--text-3); }
+.scr-missions form.record { gap: 6px; }
+.scr-missions form.record .field { flex: 1; height: 36px; }
+.scr-missions form.record .field input { font-size: 14px; }
+
+.scr-missions .safety { margin-top: auto; flex: none; display: flex; align-items: flex-start; gap: 9px; padding: 9px 0 11px; border-top: 1px solid var(--edge); font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.scr-missions .safety svg.i { margin-top: 1px; color: var(--text-2); }
+.scr-missions .safety .num { font-size: 12.5px; color: var(--text); }
+
+/* Narrower desktops: two columns of cards */
+@media (max-width: 1240px) {
+  .scr-missions { grid-template-columns: minmax(0, 1fr) 360px; }
+  .scr-missions .missions { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto; grid-auto-rows: minmax(260px, auto); }
+}
+/* Short windows: let the cards scroll instead of squeezing */
+@media (max-height: 820px) {
+  .scr-missions .missions { overflow-y: auto; grid-auto-rows: minmax(250px, 1fr); }
+}
+
+/* Phone: one column */
+body[data-layout="port"] .scr-missions .missions, body[data-layout="land"] .scr-missions .missions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; overflow: visible; }
+body[data-layout="port"] .scr-missions .route, body[data-layout="land"] .scr-missions .route { margin-bottom: 0; }
+body[data-layout="port"] .scr-missions .route-b, body[data-layout="land"] .scr-missions .route-b { overflow: visible; }
+body[data-layout="port"] .scr-missions .mission .go { margin-top: 6px; }

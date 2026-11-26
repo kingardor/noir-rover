@@ -1,0 +1,94 @@
+/* Setup: what he needs before he moves, the robot link, the safety limits, pairing a phone.
+   Scoped under .scr-setup. */
+.scr-setup { grid-template-columns: minmax(0, 1fr) 440px; }
+.scr-setup .left { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; min-height: 0; min-width: 0; }
+.scr-setup .right { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; min-height: 0; margin-bottom: 124px; }
+.scr-setup .panel { display: flex; flex-direction: column; }
+.scr-setup .panel-h h2 { white-space: nowrap; }
+.scr-setup .panel-h .meta { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.scr-setup .panel-h .meta .num { font-size: 12.5px; }
+.scr-setup .empty { font-size: 13.5px; }
+
+/* ── Checklists ── */
+.scr-setup .checks { list-style: none; display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
+.scr-setup .checks.fill { flex: 1; }
+.scr-setup .check { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 54px; padding: 6px 16px 6px 18px; border-bottom: 1px solid var(--edge); }
+/* Rows share the height when there are several (the Scout's list); one row sits at the top. */
+.scr-setup .checks.fill .check { flex: 1 0 auto; max-height: 96px; }
+.scr-setup .check:last-child { border-bottom: 0; }
+.scr-setup .check > svg.i { width: 22px; height: 22px; }
+.scr-setup .check .t { min-width: 0; }
+.scr-setup .check .t b { display: flex; align-items: baseline; gap: 10px; font-weight: 500; font-size: 15px; line-height: 20px; white-space: nowrap; }
+.scr-setup .check .t b .st { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--text-3); }
+.scr-setup .check .t small { display: block; font-size: 13.5px; line-height: 18px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-setup .check .end { display: flex; align-items: center; gap: 8px; }
+.scr-setup .check .end > .num { font-size: 15px; white-space: nowrap; }
+.scr-setup .check.attn { background: var(--warn-wash); box-shadow: inset 3px 0 0 var(--warn); }
+.scr-setup .check.attn > svg.i, .scr-setup .check.attn .t b .st { color: var(--warn); }
+.scr-setup .check.attn .t small { color: var(--text-2); }
+.scr-setup .check.wait > svg.i { color: var(--text-3); }
+.scr-setup .check.wait .t b { color: var(--text-2); }
+.scr-setup .ask { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--text); }
+
+.scr-setup .foot { flex: none; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 14px 0 18px; border-top: 1px solid var(--edge); }
+.scr-setup .foot > svg.i { width: 22px; height: 22px; color: var(--text-2); }
+.scr-setup .foot p { flex: 1; min-width: 0; font-size: 14.5px; color: var(--text-2); }
+
+/* ── Limits ── */
+.scr-setup .lims { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.scr-setup .lim { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 16px; border-bottom: 1px solid var(--edge); }
+.scr-setup .lim:last-child { border-bottom: 0; }
+.scr-setup .lim-h { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+.scr-setup .lim-h b { font-weight: 500; font-size: 15px; white-space: nowrap; }
+.scr-setup .lim-h.sl > b { width: 112px; flex: none; }
+.scr-setup .lim-h .v { font-size: 15px; white-space: nowrap; min-width: 76px; text-align: right; }
+.scr-setup .lim-h .v small { font-size: 12px; }
+.scr-setup .lim p { font-size: 13.5px; line-height: 18px; color: var(--text-3); }
+.scr-setup .lim p.say { color: var(--text-2); }
+.scr-setup .lim .small { font-size: 13px; }
+.scr-setup .lock { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.scr-setup .lock svg.i { width: 16px; height: 16px; color: var(--text-3); }
+.scr-setup .lock .num { font-size: 15px; }
+.scr-setup .lim .seg { display: flex; margin-top: 5px; }
+.scr-setup .lim .seg button { flex: 1; justify-content: center; }
+
+/* ── Pair a phone ── */
+.scr-setup .pair { padding: 12px 16px 14px; display: grid; gap: 12px; }
+.scr-setup .pair > p { font-size: 14px; line-height: 18px; color: var(--text-2); }
+.scr-setup .pair > .btn { justify-self: start; }
+.scr-setup .pair-row { display: flex; align-items: center; gap: 16px; }
+.scr-setup .addr { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 12px; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; }
+.scr-setup .addr span { overflow: hidden; text-overflow: ellipsis; }
+.scr-setup .addr svg.i { width: 16px; height: 16px; color: var(--text-3); }
+.scr-setup .otp { display: grid; gap: 3px; justify-items: end; }
+.scr-setup .otp .num { font-size: 32px; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+.scr-setup .otp small { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.scr-setup .paired { display: flex; align-items: center; gap: 9px; min-height: 22px; font-size: 14px; white-space: nowrap; }
+.scr-setup .paired svg.i { width: 16px; height: 16px; color: var(--text-2); }
+.scr-setup .paired .label { margin-right: 2px; }
+.scr-setup .devices { list-style: none; display: grid; gap: 2px; max-height: 120px; overflow-y: auto; }
+.scr-setup .devices li { display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: 14px; }
+.scr-setup .devices .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-setup .devices .dim { font-size: 13px; white-space: nowrap; }
+.scr-setup .pair .hint { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--text-3); }
+
+@media (max-width: 1240px) {
+  .scr-setup { grid-template-columns: minmax(0, 1fr) 380px; }
+}
+
+/* Phone: one column, details may wrap */
+body[data-layout="port"] .scr-setup .left, body[data-layout="port"] .scr-setup .right,
+body[data-layout="land"] .scr-setup .left, body[data-layout="land"] .scr-setup .right { display: flex; flex-direction: column; margin-bottom: 0; }
+body[data-layout="port"] .scr-setup .check { grid-template-columns: 22px minmax(0, 1fr); padding: 10px 12px; }
+body[data-layout="port"] .scr-setup .check .end { grid-column: 2; flex-wrap: wrap; }
+body[data-layout="port"] .scr-setup .check .t b { white-space: normal; flex-wrap: wrap; }
+body[data-layout="port"] .scr-setup .check .t small { white-space: normal; }
+body[data-layout="port"] .scr-setup .panel-h .meta { display: none; }
+body[data-layout="port"] .scr-setup .foot { flex-wrap: wrap; padding: 12px; }
+body[data-layout="port"] .scr-setup .foot p { flex-basis: calc(100% - 40px); }
+body[data-layout="port"] .scr-setup .lim-h.sl { flex-wrap: wrap; }
+body[data-layout="port"] .scr-setup .lim-h.sl > b { width: 100%; }
+body[data-layout="port"] .scr-setup .lim .seg button { padding: 0 8px; font-size: 13.5px; }
+body[data-layout="port"] .scr-setup .pair-row { flex-direction: column; align-items: stretch; }
+body[data-layout="port"] .scr-setup .otp { justify-items: start; }
+body[data-layout="port"] .scr-setup .paired { flex-wrap: wrap; white-space: normal; }
