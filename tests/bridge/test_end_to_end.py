@@ -244,7 +244,7 @@ def test_launcher_preserves_settings_as_literal_values(tmp_path):
     mamba.write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
     mamba.chmod(0o755)
     python = tmp_path / "python"
-    python.write_text("#!" + sys.executable + "\nimport os, sys, json\n"
+    python.write_text("#!/usr/bin/env python3\nimport os, sys, json\n"
                       "print(json.dumps([os.getcwd(), os.environ['ROS_MASTER_URI'], "
                       "os.environ['ROS_IP'], sys.argv[1:]]))\n")
     python.chmod(0o755)
