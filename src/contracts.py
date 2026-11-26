@@ -255,6 +255,10 @@ class Sighting(_Dictable):
 
 
 class Memory(Protocol):
+    def last_seen(self, query: str, since: float | None = None) -> Sighting | None:
+        """Latest sighting of the named subject or a recorded alias."""
+        ...
+
     def recall(self, query: str, since: float | None = None, limit: int = 5) -> list[Sighting]:
         """Search what he has seen. Empty list = never seen; callers must say so, not guess."""
         ...

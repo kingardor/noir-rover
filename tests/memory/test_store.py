@@ -42,6 +42,7 @@ def test_mug_and_coffee_mug_merge(store):
     look(store, ["A coffee mug"], T0 + 1)
     things = store.things()
     assert [t["label"] for t in things] == ["mug"]
+    assert store.last_seen("coffee mug").label == "mug"
     # the second label is remembered as a name for the same thing: no new embedding next time
     model = store.model
     before = model.count("embed_texts")
@@ -112,6 +113,16 @@ def test_prefix_and_plural_match(store):
     assert store.recall("mugs")[0].label == "mug"
     assert store.recall("table")[0].label == "coffee table"
     assert store.recall("where is the mug?")[0].label == "mug"
+
+
+def test_only_named_subjects_get_a_last_known_location(store):
+    look(store, ["post", "cup", "phone charger"], T0, caption="A post near a cup and a phone charger.")
+    for missing in ("postman", "cupboard", "phone", "where did I leave my phone?"):
+        assert store.last_seen(missing) is None
+        assert store.search(missing)["answer"] is None
+    assert store.search("phone")["hits"]  # related results remain browsable
+    assert store.last_seen("chargers").label == "phone charger"
+    assert store.last_seen("cup").label == "cup"
 
 
 def test_caption_words_are_searched(store):

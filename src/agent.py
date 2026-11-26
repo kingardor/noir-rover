@@ -333,6 +333,7 @@ _ASKS_WHERE = re.compile(r"\bwhere(?:'s| is| are|'re) (?:my|the|our|your) ([\w ]
                          r"\bwhere did (?:i|we) (?:leave|put|drop) (?:my|the|our) ([\w ]{2,30}?)\s*[?.!]*$", re.I)
 #: Words that point back at the previous request, and the short follow-ups that continue it
 #: ("And my keys?", "Where was he?").
+_NEXT_SUBJECT = re.compile(r"(?:and|what about|how about) (?:my|the|our) ([\w'-]+(?: [\w'-]+){0,3})\s*\?", re.I)
 _REFERS_BACK = re.compile(r"\b(again|more|another|that|it|same|other way|opposite|instead|undo|reverse that|"
                           r"he|she|him|her|they|them|those|once more|one more time)\b|"
                           r"^\W*(and|or|what about|how about)\b", re.I)
@@ -377,6 +378,10 @@ _TIMER_CANCEL = re.compile(r"\b(?:stop|cancel|delete|clear|remove|turn off|kill)
                            r"(?:(?!and\b|then\b)\w+\s+){0,4}(?:timers?|alarms?|countdowns?|reminders?)\b", re.I)
 _DO_ROUNDS = re.compile(r"(?:(?:hey|noir|please|now|(?:can|could|would|will) you)[ ,]+)*"
                         r"(?:do|make|start) your rounds(?:,? please)?[.!? ]*", re.I)
+CANCEL_REFERENCE = re.compile(r"(?:(?:hey|noir|wait|just|please|okay|(?:could|can|would|will) you)[ ,]+)*"
+                              r"cancel(?: (?:it|that|this)(?: one)?)?"
+                              r"(?:(?:[, ]+)(?:please|for me|right now|now|thanks))*[.!? ]*", re.I)
+CANCEL_CLARIFY = "What would you like me to cancel?"
 _GREETING_PREFIX = re.compile(r"^(?:(?:hey|noir|thanks|sorry|no|i mean|i(?:'m| am) asking you)[ ,.?!]+)*", re.I)
 
 
@@ -760,6 +765,10 @@ _REQUIRED: list[tuple[re.Pattern, int | None, str | None]] = [
     (re.compile(r"^nobody in view"), None, r"nobody|no one|no-one|alone|empty|don't see anyone|can't see anyone|"
                                            r"just (me|you)|only (me|you)|no people|nobody's"),
     (re.compile(r"^in view: (.+)$"), None, "__names__"),
+    (re.compile(r"^in view: (?:someone|\w+ (?:person|people)) I don't"), None,
+     r"\bperson|people|stranger|someone|somebody|unrecognized|unfamiliar|unidentified|figure"),
+    (re.compile(r"^I can't tell whether anyone"), None,
+     r"can't tell|cannot tell|can't be sure|can't make out|unclear|unsure|not sure|uncertain|hard to tell"),
     (re.compile(r"^stored (\w+)'s face"), 1, None),
     (re.compile(r"^couldn't "), None, _FAILED),
     (re.compile(r"^can't "), None, _FAILED),
@@ -844,7 +853,9 @@ def plain_result(results: str) -> str:
     """When the model won't say the result, say it plainly ourselves."""
     out = []
     for part in results.split("; "):
-        if m := re.search(r"the time is (\S+ [ap]m)", part):
+        if part == CANCEL_CLARIFY:
+            out.append(part)
+        elif m := re.search(r"the time is (\S+ [ap]m)", part):
             out.append(f"It's {m.group(1)}.")
         elif m := re.search(r"today is (.+)", part):
             out.append(f"It's {m.group(1)}.")
@@ -916,6 +927,26 @@ def checks(say: str, f: Facts) -> list[tuple[str, str | None]]:
     check("said something", empty, "said nothing")
     if empty:
         return out
+    face_reports = [p for p in parts if p.startswith(("in view:", "nobody in view",
+                                                      "I can't tell whether anyone is in this picture"))]
+    if face_reports:
+        evidence = " ".join(face_reports)
+        unmatched = ungrounded_names(say, evidence, [])
+        unmatched.update(n for n in f.known if _mentions(say, n) and not _mentions(evidence, n))
+        check("names match visible faces", bool(unmatched), "only name people the face recognizer matched in this view")
+        if len(parts) == len(face_reports) and not f.did:
+            check("no invented person distance", bool(said_distances(say)),
+                  "the face observation gave no distance to anyone; report only who is in view")
+        check("camera viewpoint", bool(re.search(r"\bin front of you\b", say, re.I)),
+              "the picture shows what is in front of you, the rover; use 'in front of me'")
+        if any(p.startswith("in view:") for p in face_reports):
+            check("reports visible people", bool(re.search(r"\bnobody\b|\bno (?:one|people|person)\b|"
+                  r"don't see anyone|cannot see anyone|can't see anyone", say, re.I)),
+                  "a person is in view; lack of a name does not mean the room is empty")
+    if f.results == CANCEL_CLARIFY:
+        check("asks what to cancel", not re.search(r"\b(?:which|what)\b[^.?!]*\?$", say.strip(), re.I)
+              or bool(re.search(r"\b(?:cancelled|canceled|stopped|removed|deleted|no record)\b", say, re.I)),
+              "ask which timer or activity the user means")
     if report_question(f.user) == "activity":
         check("answers you directly", bool(re.search(r"checking in with|check[- ]in with|"
               r"(?:that|this)(?:'s| is) what happened|they(?:'re| are) asking", say, re.I)),
@@ -1079,7 +1110,8 @@ class Agent:
 
     # ── Plan ────────────────────────────────────────────────────────────────
 
-    def plan(self, text: str, on_step: OnStep = _quiet, running: list[str] | None = None) -> Plan:
+    def plan(self, text: str, on_step: OnStep = _quiet, running: list[str] | None = None,
+             cancel_target: dict | None = None) -> Plan:
         """What to do and the mood: wheels, skills, tools and mood, in parallel. `running` is
         the missions under way, so "that's enough" can be understood as stopping them."""
         running = list(running or [])
@@ -1099,6 +1131,10 @@ class Agent:
             skills = [{"do": "patrol", "amount": 0.0, "text": ""}]
         elif report_question(text):
             wheels, skills, tool_acts = [], [], []
+        elif CANCEL_REFERENCE.fullmatch(text.strip()):
+            wheels = []
+            skills = [cancel_target] if cancel_target and cancel_target["do"] == "stop_mission" else []
+            tool_acts = [cancel_target] if cancel_target and cancel_target["do"] == "cancel_timer" else []
         if any(s["do"] == "stop_mission" for s in skills) and not _TIMER_CANCEL.search(directives):
             tool_acts = [a for a in tool_acts if a["do"] != "cancel_timer"]
         if any(s["do"] in _FINDS_ITS_WAY for s in skills):
@@ -1223,8 +1259,7 @@ class Agent:
             out.append(s)
         return out[:MAX_WHEEL_STEPS]
 
-    @staticmethod
-    def asked_outright(text: str, skills: list[dict]) -> list[dict]:
+    def asked_outright(self, text: str, skills: list[dict]) -> list[dict]:
         """Two questions the skills planner misses too often for something this plain ("Who's
         here?" came back empty from it more often than not): asked in so many words, they run
         whatever it picked. Like the clock and the battery, they need no judgement."""
@@ -1233,6 +1268,12 @@ class Agent:
         if "who_is_here" not in have and _ASKS_WHO.search(text):
             out.append({"do": "who_is_here", "amount": 0.0, "text": ""})
         m = _ASKS_WHERE.search(text)
+        if self.last and any(a["do"] == "recall" for a in self.last[1]):
+            next_subject = _NEXT_SUBJECT.fullmatch(text.strip())
+            if next_subject:
+                # The new noun replaces the last search subject across any number of follow-ups.
+                skills[:] = [s for s in skills if s["do"] not in ("look", "recall")]
+                return out + [{"do": "recall", "amount": 0.0, "text": next_subject.group(1)}]
         if "recall" not in have and m:
             thing = next(g for g in m.groups() if g)
             out.append({"do": "recall", "amount": 0.0, "text": " ".join(thing.split())})
@@ -1311,7 +1352,11 @@ class Agent:
         report = "; ".join(p for p in results if not p.startswith("remembered: "))
         low_battery = "battery is LOW" in context and not report
         subject = report_question(text)
+        rechecked_missing = (len(results) == 1 and report.startswith("haven't seen ")
+                             and self.deeds[-1:] == [report] and not did and not scene)
         report_note = RESULTS_NOTE.format(results=report)
+        if rechecked_missing:
+            report_note += " You checked again. Explain why you cannot place it: you have no recorded sighting."
         if subject == "activity":
             report_note = f"Your current activity: {report}."
         elif subject in ("last_move", "last_action"):
@@ -1345,6 +1390,10 @@ class Agent:
             if _ADDRESSES_AS_NOIR.search(say):
                 say = unaddress(say)            # cheaper and surer than another draft
             ran = checks(say, facts)
+            if rechecked_missing:
+                repeated = _repeats(say, recent[-1:], loose=False)
+                ran.append(("explains the repeat lookup", "Explain that you have no recorded location to go on."
+                            if repeated else None))
             all_checks += [{"name": n, "passed": why is None, "note": why or "", "draft": attempt + 1}
                            for n, why in ran]
             nudge = next((why for _, why in ran if why), None)
@@ -1362,7 +1411,7 @@ class Agent:
             # Both drafts failed. Fall back to something true, in order of what matters most.
             fallback = True
             if report:
-                say = plain_result(report)           # the tools' answer, said plainly
+                say = "I checked again. I don't have a recorded location." if rechecked_missing else plain_result(report)
             elif did:
                 said_mood, say = "neutral", f"Done. I {did}."
             elif scene:

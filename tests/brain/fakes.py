@@ -95,6 +95,9 @@ class FakeMemory:
         self.queries.append(query)
         return list(self.hits.get(query.lower(), []))
 
+    def last_seen(self, query, since=None):
+        return next((h for h in self.recall(query, since) if h.label.casefold() == query.casefold()), None)
+
     def known_names(self):
         return list(self.names)
 

@@ -245,7 +245,8 @@ function renderSensors(s) {
 }
 
 function renderScore(sc) {
-  const names = [['driving', 'Driving'], ['conversation', 'Conversation'], ['memory', 'Memory'], ['speech', 'Speech']];
+  const names = [['driving', 'Driving & missions'], ['conversation', 'Conversation'],
+    ['memory', 'Memory & vision'], ['speech', 'Speech']];
   fill(els.score, names.map(([k, label]) => {
     const v = sc[k];
     if (!v) {

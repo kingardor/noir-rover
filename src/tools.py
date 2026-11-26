@@ -82,14 +82,16 @@ class Timers:
         self._on_change()
         return t, ""
 
-    def cancel(self, label: str = "") -> list[Timer]:
+    def cancel(self, label: str = "", *, timer_id: int | None = None) -> list[Timer]:
         """Cancel the timer that best matches `label`; all of them if label is "all" or there's
         only one; nothing if it's ambiguous."""
         with self._lock:
             timers = list(self._timers.values())
             if not timers:
                 return []
-            if label.strip().lower() in ("all", "every", "everything", "all timers"):
+            if timer_id is not None:
+                gone = [self._timers[timer_id]] if timer_id in self._timers else []
+            elif label.strip().lower() in ("all", "every", "everything", "all timers"):
                 gone = timers
             elif not label.strip():
                 gone = timers if len(timers) == 1 else []   # "cancel the timer" with two: ask which
@@ -106,8 +108,9 @@ class Timers:
         with self._lock:
             return sorted(self._timers.values(), key=lambda t: t.ends_at)
 
-    def describe(self) -> str:
-        timers = self.active()
+    def describe(self, timers: list[Timer] | None = None) -> str:
+        if timers is None:
+            timers = self.active()
         if not timers:
             return "no timers running"
         return "; ".join(f"{t.label or 'timer'}: {say_duration(t.left())} left" for t in timers)

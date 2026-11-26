@@ -29,7 +29,7 @@ from typing import Any, Callable
 import numpy as np
 
 from src import tools
-from src.agent import Agent, Line, Plan, report_question
+from src.agent import Agent, CANCEL_CLARIFY, CANCEL_REFERENCE, Line, Plan, report_question
 from src.audio.asr import Ear
 from src.audio.listener import Listener
 from src.audio.voice import Voice
@@ -57,9 +57,6 @@ MISSION_WORDS = {
     "detective": ("doing a detective round{route}", "the detective round"),
     "hide_and_seek": ("playing hide and seek: I count first, then I come looking", "the game of hide and seek"),
 }
-#: A search hit this strong shares a word with what was asked (a label or a caption). Below
-#: it the store only found something that looks or sounds related, which is not a sighting.
-SURE_HIT = 0.75
 TIMER_LINES = ["Your {label}timer is done.", "Time's up{for_label}.", "That's your {label}timer."]
 
 STOP_WORDS = re.compile(
@@ -440,7 +437,9 @@ class Core:
                 mood, say = self._last_said() or ("neutral", NOTHING_SAID)
                 line = Line(mood, say, True, [], [])
             else:
-                plan = self.agent.plan(text, running=self._running(),
+                running = self._running()
+                target = self._cancel_target(rec, running) if CANCEL_REFERENCE.fullmatch(text.strip()) else None
+                plan = self.agent.plan(text, running=running, cancel_target=target,
                                        on_step=lambda key, label, status, ms=None, detail="":
                                        step(key, "plan", label, status, ms, detail))
                 self._file_model_steps(rec, origin, plan.steps)
@@ -451,7 +450,8 @@ class Core:
                     rec["say"] = ""
                     return
                 line = self.agent.speak(
-                    text, context=self._context(), memory=list(self.facts.facts), results=results,
+                    text, context="" if any(r.startswith("haven't seen ") for r in results) else self._context(),
+                    memory=list(self.facts.facts), results=results,
                     did=", then ".join(did), scene=scene, mood=plan.mood, known=self._known_names(),
                     on_step=lambda key, label, status, ms=None, detail="": step(key, "line", label, status, ms,
                                                                                detail))
@@ -544,18 +544,39 @@ class Core:
 
     # ── Doing things, in the order that makes sense ─────────────────────────
 
+    def _cancel_target(self, rec: dict, running: list[str]) -> dict | None:
+        """Resolve 'it' from one actual action in the preceding turn, including its timer ID."""
+        previous = next((r for r in reversed(self.turns) if r["id"] != rec["id"]), None)
+        if not previous or previous["ts"] < self._history_since:
+            return None
+        steps = [s for s in previous["steps"] if s["kind"] in ("move", "look", "tool")]
+        if len(steps) != 1 or steps[0]["status"] != "done":
+            return None
+        step = steps[0]
+        ids = step.get("timer_ids", [])
+        if len(ids) == 1:
+            return {"do": "cancel_timer", "amount": 0.0, "text": "", "timer_id": ids[0]}
+        mission = step["key"].removeprefix("skill.")
+        if mission in MISSION_WORDS and mission in running:
+            return {"do": "stop_mission", "amount": 0.0, "text": mission}
+        return None
+
     def _act(self, rec: dict, origin: float, text: str, plan: Plan) -> tuple[list[str], list[str], str]:
         """Run the plan. Returns (results he must state, moves that went as asked, the scene)."""
         results: list[str] = []
         did: list[str] = []
         scene = ""
         skills = {s["do"]: s for s in plan.skills}
+        if CANCEL_REFERENCE.fullmatch(text.strip()) and not (plan.tools or skills):
+            return [CANCEL_CLARIFY], [], ""
 
         for i, a in enumerate(plan.tools):
             label = a["do"].replace("_", " ").capitalize()
             self._step(rec, origin, f"tool.{a['do']}", "tool", label, "run")
-            result = self._tool(a, text)
-            self._step(rec, origin, f"tool.{a['do']}", "tool", label, "done", None, result)
+            timer_ids: list[int] = []
+            result = self._tool(a, text, timer_ids)
+            self._step(rec, origin, f"tool.{a['do']}", "tool", label, "done", None, result,
+                       **({"timer_ids": timer_ids} if timer_ids else {}))
             if result:
                 results.append(result)
         sensed = self._facts_asked_for(text)
@@ -623,7 +644,12 @@ class Core:
 
     def _look(self, rec: dict, origin: float, skill: dict, text: str) -> str:
         """A fresh frame now, never a cached caption. Returns the scene in words, or a result."""
-        question = skill.get("text") or text
+        look = self._fresh_look(rec, origin, skill.get("text") or text)
+        if look is None:
+            return "no picture: the camera isn't sending frames"
+        return describe_scene(look.scene, look.answer)
+
+    def _fresh_look(self, rec: dict, origin: float, question: str):
         self._step(rec, origin, "look", "look", "Look", "run")
         try:
             look = self.eyes.look(question)
@@ -632,12 +658,12 @@ class Core:
             look = None
         if look is None:
             self._step(rec, origin, "look", "look", "Look", "fail", None, "no picture")
-            return "no picture: the camera isn't sending frames"
+            return None
         rec["look"] = {"frame_id": look.frame_id, "scene": look.scene.to_dict()}
         scene = describe_scene(look.scene, look.answer)
         self._step(rec, origin, "look", "look", "Look", "done", round(look.took_ms) if look.took_ms else None, scene,
                    frame_id=look.frame_id)
-        return scene
+        return look
 
     def _skill(self, rec: dict, origin: float, s: dict, text: str) -> str:
         do, arg = s["do"], (s.get("text") or "").strip()
@@ -645,7 +671,7 @@ class Core:
         key = f"skill.{do}"
         self._step(rec, origin, key, "tool", label, "run")
         try:
-            result = self._run_skill(do, arg, text)
+            result = self._who_in_view(rec, origin) if do == "who_is_here" else self._run_skill(do, arg, text)
         except Exception as e:  # noqa: BLE001 — a broken part must not end the conversation
             log.warning("%s failed: %s", do, e)
             result = f"couldn't {label.lower()}: something went wrong"
@@ -653,13 +679,37 @@ class Core:
         self._step(rec, origin, key, "tool", label, "fail" if failed else "done", None, result)
         return result
 
+    def _who_in_view(self, rec: dict, origin: float) -> str:
+        faces = self.eyes.faces()
+        known = list(dict.fromkeys(f.name for f in faces if f.name))
+        strangers = sum(1 for f in faces if not f.name)
+        if not faces:
+            # A back, silhouette, or distant person may have no detectable face.
+            # Use the current picture for presence; identity stays with the face recognizer.
+            count = (rec.get("look") or {}).get("scene", {}).get("people", 0)
+            if count <= 0:
+                look = self._fresh_look(rec, origin, "Is a person visible in this frame? Answer yes, no, or unclear.")
+                if look is None:
+                    return "no picture: the camera isn't sending frames"
+                count = look.scene.people
+                answer = (look.answer or "").strip().lower()
+                if count == 0 and re.match(r"^no\b", answer):
+                    return "nobody in view"
+                if count <= 0 and re.match(r"^yes\b", answer):
+                    return "in view: someone I don't recognize"
+                if count <= 0 or re.match(r"^no\b", answer):
+                    return "I can't tell whether anyone is in this picture"
+            strangers = count
+        parts = known + ([f"{_count_words(strangers)} {'person' if strangers == 1 else 'people'} "
+                          f"I don't know"] if strangers else [])
+        return "in view: " + (" and ".join(parts) if len(parts) <= 2 else ", ".join(parts[:-1]) + " and " + parts[-1])
+
     def _run_skill(self, do: str, arg: str, text: str) -> str:
         if do == "recall":
             query = arg or text
-            hits = [h for h in self.memory.recall(query) if h.score is None or h.score >= SURE_HIT]
-            if not hits:
+            h = self.memory.last_seen(query)
+            if h is None:
                 return f"haven't seen {query}"
-            h = hits[0]
             out = f"last saw {h.label} {tools.when_phrase(h.ts)}"
             if h.place:
                 out += f", place: {h.place}"
@@ -669,15 +719,6 @@ class Core:
             if h.caption:
                 out += f" ({h.caption})"
             return out
-        if do == "who_is_here":
-            faces = self.eyes.faces()
-            known = list(dict.fromkeys(f.name for f in faces if f.name))
-            strangers = sum(1 for f in faces if not f.name)
-            if not known and not strangers:
-                return "nobody in view"
-            parts = known + ([f"{_count_words(strangers)} {'person' if strangers == 1 else 'people'} "
-                              f"I don't know"] if strangers else [])
-            return "in view: " + (" and ".join(parts) if len(parts) <= 2 else ", ".join(parts[:-1]) + " and " + parts[-1])
         if do == "remember_person":
             if not arg:
                 return "couldn't learn a face: I need a name first"
@@ -690,6 +731,11 @@ class Core:
             return f"stored {arg}'s face" + (f" ({got} of {wanted} pictures)" if got and wanted else "")
         if do == "stop_mission":
             running = self._running()
+            if CANCEL_REFERENCE.fullmatch(text.strip()):
+                if arg not in running:
+                    return "that mission has already ended"
+                self.missions.stop(arg)
+                return "stopped " + MISSION_WORDS[arg][1]
             self.missions.stop()
             return f"stopped {' and '.join(MISSION_WORDS.get(n, ('', n.replace('_', ' ')))[1] for n in running)}" \
                 if running else "stopped: no mission was running"
@@ -709,7 +755,7 @@ class Core:
 
     # ── Tools ───────────────────────────────────────────────────────────────
 
-    def _tool(self, a: dict, said: str = "") -> str:
+    def _tool(self, a: dict, said: str, timer_ids: list[int]) -> str:
         """Run one tool; the returned sentence is what he then tells the user.
 
         Numbers and names the user actually said beat the ones the model wrote: a small model
@@ -723,19 +769,28 @@ class Core:
             if not timer:
                 return f"couldn't set the timer: {err}; ask how long it should be" if err == "no duration given" \
                     else f"couldn't set the timer: {err}"
+            timer_ids.append(timer.id)
             return f"timer set{' for ' + timer.label if timer.label else ''}: {tools.say_duration(timer.seconds)}"
         if do == "cancel_timer":
             before = self.timers.active()
-            gone = self.timers.cancel(text)
-            if not gone and len(before) == 1 and not re.search(r"\ball\b", said, re.I):
-                gone = self.timers.cancel("")     # "cancel my timer": the only one there is
+            if re.fullmatch(r"(?:please )?(?:cancel|stop|delete|remove) (?:my |the |that |this )?"
+                            r"(?:timer|alarm)(?:,? please)?[.!?]*", said.strip(), re.I):
+                text = ""
+            if text.lower() in ("all", "every", "everything", "all timers") and not re.search(
+                    r"\b(?:all|every|everything)\b", said, re.I):
+                text = ""
+            gone = self.timers.cancel(text, timer_id=a.get("timer_id"))
+            if a.get("timer_id") is not None and not gone:
+                return "that timer is no longer running"
             if not before:
                 return "there were no timers to cancel"
             if not gone:
                 return f"not sure which timer to cancel; running: {self.timers.describe()}"
             return "cancelled " + ", ".join(f"the {t.label} timer" if t.label else "the timer" for t in gone)
         if do == "check_timers":
-            return self.timers.describe()
+            active = self.timers.active()
+            timer_ids.extend(t.id for t in active)
+            return self.timers.describe(active)
         if do == "remember":
             return self.facts.remember(text)
         if do == "forget":

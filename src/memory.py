@@ -72,7 +72,7 @@ QUERY_TEMPLATE = "task: search result | query: {}"
 _ARTICLE = re.compile(r"^(a|an|the)\s+")
 _QUERY_STOP = {"a", "an", "the", "my", "where", "is", "are", "was", "were", "did", "you", "see",
                "seen", "last", "i", "me", "have", "has", "any", "of", "what", "about", "your",
-               "find", "look", "for", "remember", "do", "does"}
+               "find", "leave", "look", "for", "remember", "do", "does"}
 
 
 # ── Small helpers ─────────────────────────────────────────────────────────────────────────
@@ -134,6 +134,32 @@ def a_label(label: str) -> str:
 def query_words(query: str) -> list[str]:
     words = re.findall(r"[a-z0-9']+", (query or "").lower())
     return [w for w in words if w not in _QUERY_STOP]
+
+
+def _noun_forms(word: str) -> set[str]:
+    forms = {word}
+    if word.endswith("ies") and len(word) > 4:
+        forms.add(word[:-3] + "y")
+    elif word.endswith(("ches", "shes", "xes", "zes")):
+        forms.add(word[:-2])
+    elif word.endswith("s") and not word.endswith(("ss", "us", "is", "ses")):
+        forms.add(word[:-1])
+    return forms
+
+
+def _label_score(words: list[str], label: str, kind: str) -> float:
+    parts = query_words(label)
+    if not words or not parts:
+        return 0.0
+    if parts == words:
+        return 1.0
+    # "table" can identify a coffee table; "phone" cannot identify a phone charger.
+    if kind != "thing" or len(parts) < len(words):
+        return 0.0
+    tail = parts[-len(words):]
+    if words[:-1] == tail[:-1] and _noun_forms(words[-1]) & _noun_forms(tail[-1]):
+        return 0.9
+    return 0.0
 
 
 def range_since(name: str | None, now: float | None = None) -> float:
@@ -704,60 +730,73 @@ class Store:
 
     # ── Search ───────────────────────────────────────────────────────────────────────────
 
+    def _named_hits(self, words: list[str], since: float) -> list[tuple[float, sqlite3.Row]]:
+        """Latest sighting for each matching name or observed alias, exact names first."""
+        if not words:
+            return []
+        with self._lock:
+            labels = self._db.execute(
+                "SELECT id, kind, label FROM things WHERE count>0 UNION ALL "
+                "SELECT a.thing_id, a.kind, a.label FROM aliases a JOIN things t ON t.id=a.thing_id WHERE t.count>0"
+            ).fetchall()
+            matches = {}
+            for item in labels:
+                score = _label_score(words, item["label"], item["kind"])
+                if score:
+                    matches[item["id"]] = max(score, matches.get(item["id"], 0))
+            rows = []
+            for tid, score in matches.items():
+                row = self._db.execute("SELECT * FROM sightings WHERE thing_id=? AND ts>=? ORDER BY ts DESC LIMIT 1",
+                                       (tid, since)).fetchone()
+                if row:
+                    rows.append((score, row))
+        return sorted(rows, key=lambda pair: (-pair[0], -pair[1]["ts"]))
+
+    def last_seen(self, query: str, since: float | None = None) -> Sighting | None:
+        rows = self._named_hits(query_words(query), since or 0.0)
+        return self._sighting(rows[0][1], rows[0][0]) if rows else None
+
     def recall(self, query: str, since: float | None = None, limit: int = 5) -> list[Sighting]:
-        """Search what he has seen. Empty list = never seen."""
-        t0 = time.perf_counter()
-        hits = self._search(query, since or 0.0, limit)
-        self.last_search_ms = round((time.perf_counter() - t0) * 1000, 1)
+        """Search for related captions and pictures as well as named sightings."""
+        hits, _ = self._search(query, since or 0.0, limit)
         return hits
 
     def search(self, q: str, since: float | None = None, limit: int = 12, now: float | None = None) -> dict:
-        """GET /api/memory/search: {hits, answer}. The answer is a plain line about the best hit,
-        or None when nothing was found."""
-        hits = self.recall(q, since, limit)
+        """The Case file shows related hits; a location answer requires a matching name."""
+        hits, best = self._search(q, since or 0.0, limit)
         answer = None
-        if hits:
-            best = hits[0]
-            what = best.label if best.kind != "event" else "That"
+        if best:
+            what = best.label
             answer = f"{what[:1].upper()}{what[1:]}: last seen {say_when(best.ts, now)}"
             answer += f", {best.place}." if best.place else "."
         return {"hits": [h.to_dict() for h in hits], "answer": answer}
 
-    def _search(self, query: str, since: float, limit: int) -> list[Sighting]:
+    def _search(self, query: str, since: float, limit: int) -> tuple[list[Sighting], Sighting | None]:
+        t0 = time.perf_counter()
         words = query_words(query)
         if not words:
-            return []
+            self.last_search_ms = 0.0
+            return [], None
         q = " ".join(words)
-        found: dict[int, tuple[float, sqlite3.Row]] = {}
+        named = self._named_hits(words, since)
+        found = {row["id"]: (score, row) for score, row in named}
 
         def keep(row: sqlite3.Row, score: float) -> None:
             if row["id"] not in found or found[row["id"]][0] < score:
                 found[row["id"]] = (score, row)
 
         with self._lock:
-            # 1. labels: exact, then prefix (either way round, so "mugs" finds "mug")
-            for t in self._db.execute("SELECT id, label FROM things WHERE count>0").fetchall():
-                label = t["label"].lower()
-                if label == q:
-                    score = 1.0
-                elif label.startswith(q) or f" {q}" in f" {label}" or (len(label) >= 3 and q.startswith(label)):
-                    score = 0.9
-                else:
-                    continue
-                row = self._db.execute("SELECT * FROM sightings WHERE thing_id=? AND ts>=? ORDER BY ts DESC LIMIT 1",
-                                       (t["id"], since)).fetchone()
-                if row:
-                    keep(row, score)
-            # 2. captions: every query word starts a word in the caption
-            like = " AND ".join("caption LIKE ?" for _ in words)
+            # A caption, event or partial label may be worth showing as a related result.
+            like = " AND ".join("(label || ' ' || caption) LIKE ?" for _ in words)
             pats = [re.compile(rf"\b{re.escape(w)}") for w in words]
             rows = self._db.execute(
-                f"SELECT * FROM sightings WHERE ts>=? AND caption!='' AND {like} ORDER BY ts DESC LIMIT 200",
+                f"SELECT * FROM sightings WHERE ts>=? AND {like} ORDER BY ts DESC LIMIT 200",
                 (since, *[f"%{w}%" for w in words])).fetchall()
             seen_frames: set = set()
             for row in rows:
                 key = row["frame_id"] or -row["id"]
-                if key in seen_frames or not all(p.search(row["caption"].lower()) for p in pats):
+                description = f"{row['label']} {row['caption']}".lower()
+                if key in seen_frames or not all(p.search(description) for p in pats):
                     continue
                 seen_frames.add(key)
                 keep(row, 0.8)
@@ -794,7 +833,10 @@ class Store:
                     keep(max(rows, key=near), s)
 
         ranked = sorted(found.values(), key=lambda sr: (-sr[0], -sr[1]["ts"]))
-        return [self._sighting(row, score) for score, row in ranked[: max(1, int(limit))]]
+        hits = [self._sighting(row, score) for score, row in ranked[: max(1, int(limit))]]
+        self.last_search_ms = round((time.perf_counter() - t0) * 1000, 1)
+        best = self._sighting(named[0][1], named[0][0]) if named else None
+        return hits, best
 
     # ── People ───────────────────────────────────────────────────────────────────────────
 

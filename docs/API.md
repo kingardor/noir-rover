@@ -88,7 +88,7 @@ defaults to 400 and is capped at 1000.
 | `GET /api/memory/things?range=tonight\|week\|all&kinds=thing,person,event` | `[{id, kind, label, first_seen, last_seen, count, place, frame_id}]` |
 | `GET /api/memory/graph?range=…` | `{nodes: [thing…], edges: [{a, b, predicate, count, last_ts}], counts: {sightings, things, people, since}}` |
 | `GET /api/memory/things/{id}` | `{thing, sightings: [Sighting], connections: [{predicate, other: thing, note}], note}` |
-| `GET /api/memory/search?q=` | `{hits: [Sighting], answer: str \| null}` |
+| `GET /api/memory/search?q=` | `{hits: [Sighting], answer: str \| null}`. Hits include related captions and pictures. A last-seen answer requires the recorded subject name or alias. |
 | `POST /api/memory/things/{id}/forget` | Removes it, its sightings and its pictures |
 | `GET /api/frames/{frame_id}.jpg` | A saved frame. `?crop=x1,y1,x2,y2` (fractions) returns a crop |
 

@@ -138,6 +138,36 @@ def test_a_recall_that_only_looks_related_is_not_a_sighting(make_core, scripted,
     assert rec["results"] == ["haven't seen postman"]
 
 
+def test_unseen_target_cannot_borrow_the_forward_range(make_core, scripted, body):
+    body.robot.state.range_m = 2.77
+    scripted.plan = [[act("recall", 0, "wallet")]]
+    scripted.speak = [say("I haven't seen your wallet. It is 2.77 m away."),
+                      say("I have no sighting of it.")]
+    rec = turn(make_core(), "Have you seen my wallet?")
+    assert rec["results"] == ["haven't seen wallet"]
+    assert "2.77" not in rec["say"]
+
+
+def test_named_recall_followups_can_chain(make_core, body):
+    core = make_core()
+    for query in ("Where's my mug?", "And my keys?", "What about my glasses?"):
+        turn(core, query)
+    turn(core, "Tell me a joke.")
+    turn(core, "And my dog?")
+    assert body.memory.queries == ["mug", "keys", "glasses"]
+
+
+def test_repeat_missing_sighting_explains_the_limit(make_core, scripted):
+    core = make_core()
+    scripted.plan = [[act("recall", 0, "wallet")], [act("recall", 0, "wallet")]]
+    same = say("I haven't seen your wallet.")
+    scripted.speak = [same, same, same]
+    first = turn(core, "Have you seen my wallet?")
+    second = turn(core, "Are you sure? Where is it?")
+    assert first["say"] != second["say"]
+    assert second["say"] == "I checked again. I don't have a recorded location."
+
+
 def test_a_recall_says_what_the_thing_was_next_to(make_core, scripted, body):
     body.memory.hits["mug"] = [Sighting(id=3, ts=time.time() - 30, kind="thing", label="mug", place="study", score=1.0)]
     body.memory.things = lambda: [{"id": 4, "label": "mug"}]
@@ -210,6 +240,52 @@ def test_who_is_here_names_come_from_the_faces(make_core, scripted, body):
     rec = turn(make_core(), "Who's here?")
     assert rec["results"] == ["in view: Alice and one person I don't know"]
     assert rec["say"] == "Alice, and someone I don't know."
+    assert not body.eyes.questions
+
+
+def test_the_range_sensor_does_not_measure_the_named_person(make_core, scripted, body):
+    body.eyes.seen = [face("Alice")]
+    scripted.plan = [[act("who_is_here")]]
+    scripted.speak = [say("Alice is 1.2 m away."), say("I can see Alice.")]
+    rec = turn(make_core(), "Who's in view right now?")
+    assert rec["say"] == "I can see Alice." and not body.eyes.questions
+
+
+def test_unrecognized_person_with_no_face_is_reported_from_fresh_picture(make_core, scripted, body):
+    body.eyes.scene.people = 1
+    body.eyes.scene.caption = "A person with their back to the camera."
+    body.eyes.answer = "Yes."
+    scripted.plan = [[act("who_is_here")]]
+    # Alice is known to the rover. A model's guess cannot put her in this frame.
+    scripted.speak = [say("Alice is here."), say("Nobody in view.")]
+    rec = turn(make_core(), "Is there a person in front of you?")
+    assert len(body.eyes.questions) == 1 and rec["look"]["frame_id"] == 7
+    assert rec["results"] == ["in view: one person I don't know"]
+    assert "person" in rec["say"].lower() and "Alice" not in rec["say"]
+
+
+@pytest.mark.parametrize("people,answer,expected", [
+    (0, "No.", "nobody in view"),
+    (0, "Unclear.", "I can't tell whether anyone is in this picture"),
+    (0, None, "I can't tell whether anyone is in this picture"),
+    (2, "No.", "I can't tell whether anyone is in this picture"),
+    (0, "Yes.", "in view: someone I don't recognize"),
+])
+def test_people_observation_distinguishes_empty_unknown_and_conflicting(make_core, scripted, body,
+                                                                       people, answer, expected):
+    body.eyes.scene.people = people
+    body.eyes.answer = answer
+    scripted.plan = [[act("who_is_here")]]
+    rec = turn(make_core(), "Who's here?")
+    assert rec["results"] == [expected] and rec["look"]
+
+
+def test_no_faces_and_no_camera_reports_missing_picture(make_core, scripted, body):
+    body.eyes.camera = False
+    scripted.plan = [[act("who_is_here")]]
+    rec = turn(make_core(), "Who's here?")
+    assert rec["results"] == ["no picture: the camera isn't sending frames"] and not rec["look"]
+    assert not any(phrase in rec["say"].lower() for phrase in ("nobody", "no one"))
 
 
 def test_a_made_up_name_is_retried(make_core, scripted, body):
@@ -292,9 +368,10 @@ def test_enough_with_nothing_running_stops_nothing(make_core, scripted, body):
 
 
 def test_cancel_that_means_the_mission_when_no_timer_is_running(make_core, scripted, body):
-    body.missions.running = [{"name": "go_home"}]
-    scripted.plan = [[act("cancel_timer", 0, "")]]
-    rec = turn(make_core(), "Wait, cancel that.")
+    core = make_core()
+    scripted.plan = [[act("go_home")], [act("cancel_timer", 0, "")]]
+    turn(core, "Head home.")
+    rec = turn(core, "Wait, cancel that.")
     assert rec["results"] == ["stopped going home"]
 
 
@@ -478,6 +555,53 @@ def test_timer_set_check_cancel(make_core, scripted):
     scripted.plan = [[act("cancel_timer", 0, "pasta")]]
     rec = turn(core, "Cancel it")
     assert core.timers.active() == [] and rec["results"] == ["cancelled the pasta timer"]
+
+
+def test_timer_pronoun_uses_completed_check_even_when_planners_choose_stop_mission(make_core, scripted, body):
+    core = make_core()
+    scripted.plan = [[act("set_timer", 120, "eggs")], [act("check_timers")], [act("stop_mission")]]
+    turn(core, "Set a two minute timer for the eggs.")
+    turn(core, "How long is left on it?")
+    # A new timer and running mission are unrelated to the previously reported eggs timer.
+    core.timers.set(600, "tea")
+    body.missions.running = [{"name": "patrol"}]
+    rec = turn(core, "Cancel it.")
+    assert rec["results"] == ["cancelled the eggs timer"]
+    assert [t.label for t in core.timers.active()] == ["tea"] and body.missions.stopped == 0
+
+
+@pytest.mark.parametrize("request_text", ["Please cancel that.", "Cancel it for me, please.", "Cancel."])
+def test_ambiguous_cancel_preserves_registered_actions(make_core, scripted, body, request_text):
+    core = make_core()
+    core.timers.set(600, "tea")
+    body.missions.running = [{"name": "patrol"}]
+    scripted.plan = [[], [act("stop_mission"), act("cancel_timer", 0, "all"), act("forward", 1)]]
+    turn(core, "Hello!")
+    rec = turn(core, request_text)
+    assert "cancel" in rec["say"].lower() and rec["say"].endswith("?")
+    assert body.missions.stopped == 0 and not body.motion.moves() and len(core.timers.active()) == 1
+
+
+def test_identical_timer_labels_cannot_redirect_cancellation(make_core, scripted):
+    core = make_core()
+    scripted.plan = [[act("set_timer", 120, "tea")], []]
+    turn(core, "Set a two minute tea timer.")
+    original = core.timers.active()[0]
+    core.timers.cancel(timer_id=original.id)
+    replacement, _ = core.timers.set(600, "tea")
+    rec = turn(core, "Cancel it.")
+    assert rec["results"] == ["that timer is no longer running"]
+    assert core.timers.active() == [replacement]
+
+
+def test_asking_about_multiple_timers_has_no_single_referent(make_core, scripted):
+    core = make_core()
+    core.timers.set(600, "tea")
+    core.timers.set(900, "eggs")
+    scripted.plan = [[act("check_timers")], [act("cancel_timer", 0, "all")]]
+    turn(core, "How long is left on my timers?")
+    rec = turn(core, "Cancel it.")
+    assert len(core.timers.active()) == 2 and rec["results"] == ["What would you like me to cancel?"]
 
 
 def test_timer_rings_out_loud(make_core):
