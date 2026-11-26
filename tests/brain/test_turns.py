@@ -257,7 +257,7 @@ def test_unrecognized_person_with_no_face_is_reported_from_fresh_picture(make_co
     body.eyes.answer = "Yes."
     scripted.plan = [[act("who_is_here")]]
     # Alice is known to the rover. A model's guess cannot put her in this frame.
-    scripted.speak = [say("Alice is here."), say("Nobody in view.")]
+    scripted.speak = [say("Alice is here."), say("I don't see a person in front of me. In view: one person I don't know.")]
     rec = turn(make_core(), "Is there a person in front of you?")
     assert len(body.eyes.questions) == 1 and rec["look"]["frame_id"] == 7
     assert rec["results"] == ["in view: one person I don't know"]

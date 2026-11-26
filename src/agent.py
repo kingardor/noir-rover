@@ -940,8 +940,10 @@ def checks(say: str, f: Facts) -> list[tuple[str, str | None]]:
         check("camera viewpoint", bool(re.search(r"\bin front of you\b", say, re.I)),
               "the picture shows what is in front of you, the rover; use 'in front of me'")
         if any(p.startswith("in view:") for p in face_reports):
-            check("reports visible people", bool(re.search(r"\bnobody\b|\bno (?:one|people|person)\b|"
-                  r"don't see anyone|cannot see anyone|can't see anyone", say, re.I)),
+            check("reports visible people", bool(re.search(r"\bnobody\b|\bno[- ](?:one|people|person)\b|"
+                  r"\b(?:don't|do not|can't|cannot|didn't|did not) (?:see|spot|make out) "
+                  r"(?:(?:a|any|another|the) )?(?:anyone|anybody|one|people|person|human)\b|"
+                  r"\b(?:isn't|is not|aren't|are not) (?:a |any )?(?:anyone|people|person)\b", say, re.I)),
                   "a person is in view; lack of a name does not mean the room is empty")
     if f.results == CANCEL_CLARIFY:
         check("asks what to cancel", not re.search(r"\b(?:which|what)\b[^.?!]*\?$", say.strip(), re.I)
